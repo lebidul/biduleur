@@ -148,6 +148,9 @@ class Application(TkinterDnD.Tk):
         self.cucaracha_font_size_mode_var = tk.StringVar(
             value=self.cfg_defaults.get("cucaracha_text_font_size_mode", "fixed")
         )
+        self.cucaracha_font_size_max_var = tk.StringVar(
+            value=str(self.cfg_defaults.get("cucaracha_text_font_size_max", "20"))
+        )
         self.cucaracha_font_size_min_var = tk.StringVar(
             value=str(self.cfg_defaults.get("cucaracha_text_font_size_min", "5"))
         )
@@ -278,8 +281,9 @@ class Application(TkinterDnD.Tk):
                 'logos_padding_val': float(self.logos_padding_var.get().strip()),
                 'font_size_forced_val': float(self.font_size_forced_var.get().strip()),
                 'stories_font_size_val': int(self.stories_font_size_var.get().strip()),
-                'cuca_font_size_val': int(self.cucaracha_font_size_var.get().strip()),
-                'cuca_font_size_min_val': float(self.cucaracha_font_size_min_var.get().strip() or 5.0),
+                'cuca_font_size_val': float(self.cucaracha_font_size_var.get().strip().replace(',', '.')),
+                'cuca_font_size_max_val': float(self.cucaracha_font_size_max_var.get().strip().replace(',', '.') or 20.0),
+                'cuca_font_size_min_val': float(self.cucaracha_font_size_min_var.get().strip().replace(',', '.') or 5.0),
                 'inline_images_scale_val': float(self.inline_images_scale_var.get().strip()),
                 'inline_images_margin_val': float(self.inline_images_margin_var.get().strip()),
             })
@@ -364,6 +368,7 @@ class Application(TkinterDnD.Tk):
             cucaracha_font_size=validated_args['cuca_font_size_val'],
             cucaracha_font_size_mode=self.cucaracha_font_size_mode_var.get(),
             cucaracha_font_size_min=validated_args['cuca_font_size_min_val'],
+            cucaracha_font_size_max=validated_args['cuca_font_size_max_val'],
             chapeau_icon_enabled=self.chapeau_icon_var.get(),
             free_icon_enabled=self.free_icon_var.get(),
             date_box_back_color=self.date_box_back_color_var.get(),

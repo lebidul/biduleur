@@ -25,33 +25,50 @@ _PROPER_NOUNS_RE = re.compile(
 )
 
 
+# Mots après lesquels un nom propre est attendu : les mots capitalisés qui suivent
+# (dans le même segment) sont conservés tels quels ("hommage à Peter et Sloane").
+_PROPER_TRIGGERS = frozenset({
+    "à", "a", "de", "du", "des", "d", "aux", "avec", "par", "pour", "feat", "ft",
+    "to", "of", "with", "by", "for", "chez", "sur",
+})
+
+
 def _smart_lower(s: str) -> str:
     """
     Lowercase la chaîne en :
     1. Title-Casant les mots intégralement en majuscules (PARIS → Paris,
        BERLIN → Berlin, LE MANS → Le Mans, etc.)
-    2. Restaurant la casse correcte des noms de ville/pays connus listés
-       dans `_PROPER_NOUNS_MAP` (préserve les majuscules internes type
-       "Le Mans", "New York", "Saint-Pétersbourg").
+    2. Conservant la casse des mots capitalisés qui suivent une préposition
+       ("à", "de", "avec", "par"…) dans un même segment : noms propres.
+    3. Restaurant la casse correcte des noms de ville/pays connus listés
+       dans `_PROPER_NOUNS_MAP`.
 
     Exemples :
-        "concert in PARIS, France" → "concert in Paris, France"
-        "concert à le mans"        → "concert à Le Mans"
-        "festival LE MANS"         → "festival Le Mans"
-        "MILAN-BERLIN tour"        → "Milan-Berlin tour"
-        "Tribute to Mozart"        → "tribute to mozart" (Mozart pas dans le dict)
+        "concert in PARIS, France"     → "concert in Paris, France"
+        "festival LE MANS"             → "festival Le Mans"
+        "Hommage à Peter et Sloane"    → "hommage à Peter et Sloane"
+        "Rock et Pop"                  → "rock et pop"
     """
     if not s:
         return s
 
-    # Étape 1 : Title-Case des mots tout-en-majuscules ; lowercase pour le reste.
-    def _process(match: re.Match) -> str:
-        word = match.group(0)
-        if word.isupper():
-            return word.capitalize()
-        return word.lower()
+    state = {"after_trigger": False}
 
-    s = re.sub(r'[^\W\d_]+', _process, s, flags=re.UNICODE)
+    def _process(match: re.Match) -> str:
+        tok = match.group(0)
+        if not tok[0].isalpha():  # séparateur de segment : on réinitialise
+            state["after_trigger"] = False
+            return tok
+        if tok.isupper() and len(tok) > 1:
+            return tok.capitalize()
+        low = tok.lower()
+        if state["after_trigger"] and tok[0].isupper():
+            return tok  # nom propre après préposition
+        if low in _PROPER_TRIGGERS:
+            state["after_trigger"] = True
+        return low
+
+    s = re.sub(r'[^\W\d_]+|[,/+&()\-–;]', _process, s, flags=re.UNICODE)
 
     # Étape 2 : restaurer la casse correcte des noms propres connus.
     def _restore(match: re.Match) -> str:

@@ -232,7 +232,7 @@ def run_pipeline(
         page_margin_mm: float, generate_svg: bool, out_svg_dir: str, date_separator_type: str,
         date_spacing: float, poster_design: int, font_size_safety_factor: float,
         background_alpha: float, poster_title: str, cucaracha_type: str,
-        cucaracha_value: str, cucaracha_text_font: str, cucaracha_font_size: int,
+        cucaracha_value: str, cucaracha_text_font: str, cucaracha_font_size: float,
         chapeau_icon_enabled: bool,
         free_icon_enabled: bool,
         generate_stories: bool, stories_output_dir: str,
@@ -267,6 +267,7 @@ def run_pipeline(
         summer_separator_style: str = "banner",
         cucaracha_font_size_mode: str = "fixed",
         cucaracha_font_size_min: float = 5.0,
+        cucaracha_font_size_max: float = 20.0,
 ) -> tuple[bool, str]:
     debug_dir = None
     if debug_mode:
@@ -488,6 +489,7 @@ def run_pipeline(
         cfg.cucaracha_box['text_font_size'] = cucaracha_font_size
         cfg.cucaracha_box['text_font_size_mode'] = cucaracha_font_size_mode
         cfg.cucaracha_box['text_font_size_min'] = cucaracha_font_size_min
+        cfg.cucaracha_box['text_font_size_max'] = cucaracha_font_size_max
         cfg.chapeau_icon_enabled = chapeau_icon_enabled
         cfg.free_icon_enabled = free_icon_enabled
         cfg.inline_images_enabled = inline_images_enabled
@@ -767,7 +769,7 @@ def save_current_config_from_app(app_instance, dest_path: str) -> None:
     # --- Helpers locaux pour parser sans crash en cas d'entrée invalide ---
     def _f(var, default=0.0):
         try:
-            return float(var.get().strip())
+            return float(var.get().strip().replace(',', '.'))
         except (ValueError, AttributeError):
             return default
 
@@ -846,11 +848,13 @@ def save_current_config_from_app(app_instance, dest_path: str) -> None:
     cfg.cucaracha_box['content_type'] = app_instance.cucaracha_type_var.get()
     cfg.cucaracha_box['content_value'] = cuca_value
     cfg.cucaracha_box['text_font_name'] = app_instance.cucaracha_font_var.get()
-    cfg.cucaracha_box['text_font_size'] = _i(app_instance.cucaracha_font_size_var, 8)
+    cfg.cucaracha_box['text_font_size'] = _f(app_instance.cucaracha_font_size_var, 8.0)
     if hasattr(app_instance, "cucaracha_font_size_mode_var"):
         cfg.cucaracha_box['text_font_size_mode'] = app_instance.cucaracha_font_size_mode_var.get()
     if hasattr(app_instance, "cucaracha_font_size_min_var"):
         cfg.cucaracha_box['text_font_size_min'] = _f(app_instance.cucaracha_font_size_min_var, 5.0)
+    if hasattr(app_instance, "cucaracha_font_size_max_var"):
+        cfg.cucaracha_box['text_font_size_max'] = _f(app_instance.cucaracha_font_size_max_var, 20.0)
 
     # Icônes
     cfg.chapeau_icon_enabled = app_instance.chapeau_icon_var.get()
@@ -1138,6 +1142,10 @@ def load_and_apply_config(app_instance, config_path: str):
         cfmin = cfg.cucaracha_box.get("text_font_size_min")
         if cfmin is not None and hasattr(app_instance, "cucaracha_font_size_min_var"):
             app_instance.cucaracha_font_size_min_var.set(str(cfmin))
+
+        cfmax = cfg.cucaracha_box.get("text_font_size_max")
+        if cfmax is not None and hasattr(app_instance, "cucaracha_font_size_max_var"):
+            app_instance.cucaracha_font_size_max_var.set(str(cfmax))
 
     # Stories
     if isinstance(cfg.stories, dict):

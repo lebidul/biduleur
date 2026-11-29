@@ -238,6 +238,174 @@ def _draw_ours_from_svg(c: canvas.Canvas, col_coords: tuple, cfg: Config):
         return False
 
 
+_NBSP = "\u00a0"
+
+
+def _typo_bind(text: str) -> str:
+    """Typographie française : lie « » et la ponctuation haute au mot voisin
+    (espace insécable) pour éviter guillemets/ponctuation orphelins en bord de ligne."""
+    text = re.sub(r"«[ \t]+", "«" + _NBSP, text)
+    text = re.sub(r"[ \t]+»", _NBSP + "»", text)
+    text = re.sub(r"[ \t]+([:;!?])", _NBSP + r"\1", text)
+    return text
+
+
+def _para_lines(p: Paragraph, width: float):
+    """Wrappe `p` à `width` ; retourne (nb_lignes, débordement_horizontal)."""
+    p.wrap(width, 10_000_000)
+    lines = getattr(p.blPara, "lines", [])
+    overflow = False
+    for ln in lines:
+        extra = ln[0] if isinstance(ln, (tuple, list)) else getattr(ln, "extraSpace", 0)
+        if extra < -0.01:
+            overflow = True
+    return len(lines), overflow
+
+
+def _balanced_width(text_content: str, style: ParagraphStyle, max_w: float) -> float:
+    """Plus petite largeur (<= max_w) donnant le même nombre de lignes que max_w,
+    sans débordement : répartit les mots de façon homogène sur les lignes."""
+    try:
+        n, _ = _para_lines(Paragraph(text_content, style), max_w)
+        if n <= 1:
+            return max_w
+        lo, hi = 0.0, max_w
+        for _ in range(24):
+            mid = (lo + hi) / 2
+            n2, ov = _para_lines(Paragraph(text_content, style), mid)
+            if n2 <= n and not ov:
+                hi = mid
+            else:
+                lo = mid
+        return min(max_w, hi + 0.5)
+    except Exception:
+        return max_w
+
+
+def _balanced_wrap_words(text: str, font: str, size: float, max_w: float) -> List[str]:
+    """Découpe `text` en lignes (nombre minimal) de longueurs homogènes."""
+    words = text.split()
+
+    def greedy(w):
+        lines, cur = [], ""
+        for wd in words:
+            t = f"{cur} {wd}" if cur else wd
+            if not cur or pdfmetrics.stringWidth(t, font, size) <= w:
+                cur = t
+            else:
+                lines.append(cur)
+                cur = wd
+        lines.append(cur)
+        return lines
+
+    best = greedy(max_w)
+    n = len(best)
+    if n > 1:
+        lo, hi = 0.0, max_w
+        for _ in range(24):
+            mid = (lo + hi) / 2
+            cand = greedy(mid)
+            if len(cand) <= n and max(pdfmetrics.stringWidth(l, font, size) for l in cand) <= max_w:
+                best, hi = cand, mid
+            else:
+                lo = mid
+    return best
+
+
+def _draw_stars_row(c, cx: float, y_center: float, scale: float, n: int = 24, pitch_ref: float = 5.31):
+    """Rangée d'astérisques centrée en (cx, y_center)."""
+    size = 8.0 * scale
+    base = y_center - 0.5745 * size  # centre de l'encre de '*' ~0.57em au-dessus de la ligne de base
+    c.setFont('Helvetica', size)
+    c.setFillColorRGB(0, 0, 0)
+    pitch = pitch_ref * scale
+    x0 = cx - pitch * (n - 1) / 2
+    for i in range(n):
+        c.drawCentredString(x0 + i * pitch, base, '*')
+
+
+def _draw_auteur(c, cfg, s1_cfg, text, x_col, y_col, w_col, scale_x, scale_y):
+    """Nom de l'auteur de la couverture. Trop long pour la zone, il est coupé sur
+    plusieurs lignes ; les rangées d'astérisques qui l'encadrent sont repoussées vers
+    le haut et vers le bas (les originales, intégrées au fond SVG, sont masquées)."""
+    font_size = s1_cfg.get('auteur_font_size', 9) * scale_y
+    font_name = s1_cfg.get('auteur_font_name', 'Helvetica')
+    align = s1_cfg.get('auteur_align', 'center')
+
+    abs_pos_x = x_col + mm_to_pt(s1_cfg.get('auteur_pos_x_mm', 0)) * scale_x
+    base_y = (y_col + mm_to_pt(s1_cfg.get('auteur_pos_y_mm', 0)) * scale_y
+              + mm_to_pt(s1_cfg.get('auteur_offset_y_mm', 0)))
+
+    c.setFillColorRGB(0, 0, 0)
+    lines: List[str] = [text]
+    centers: List[float] = [abs_pos_x]
+    baselines: List[float] = [base_y]
+    shifted = False
+
+    if s1_cfg.get('auteur_wrap_enabled', True) and align == 'center':
+        # Le libellé "Visuel :" du fond occupe la gauche : un nom qui le chevaucherait
+        # est placé dans la zone libre à sa droite (bornes en pt de référence).
+        left = abs_pos_x + s1_cfg.get('auteur_wrap_left_offset_pt', -39.0) * scale_x
+        right = abs_pos_x + s1_cfg.get('auteur_wrap_right_offset_pt', 62.0) * scale_x
+        region_w = right - left
+        full_w = pdfmetrics.stringWidth(text, font_name, font_size)
+        if full_w / 2 > abs_pos_x - left:
+            min_size = s1_cfg.get('auteur_font_size_min', 6.5) * scale_y
+            size = font_size
+            while True:
+                lines = _balanced_wrap_words(text, font_name, size, region_w)
+                widest = max(pdfmetrics.stringWidth(l, font_name, size) for l in lines)
+                if widest <= region_w + 0.01 or size <= min_size:
+                    break
+                size = max(min_size, size - 0.25)
+            font_size = size
+            n = len(lines)
+            leading = font_size * 1.15
+            extra = (n - 1) * leading
+            up_ratio = float(s1_cfg.get('auteur_grow_up_ratio', 0.0))
+            up, down = extra * up_ratio, extra * (1 - up_ratio)
+            cx = (left + right) / 2
+            centers = [cx] * n
+            baselines = [base_y + up - i * leading for i in range(n)]
+            shifted = True
+            if n > 1:
+                # Masque des 2 rangées d'étoiles d'origine, redessinées plus loin.
+                top_c = base_y + 13.43 * scale_y
+                bot_c = base_y - 4.22 * scale_y
+                half_w = 62.8 * scale_x  # largeur des étoiles d'origine (+marge), sans toucher le cadre
+                row_dx = {top_c: 1.26 * scale_x, bot_c: 2.84 * scale_x}  # centre des étoiles d'origine vs centre du nom
+                c.saveState()
+                c.setFillColorRGB(1, 1, 1)
+                for yc in (top_c, bot_c):
+                    cx_row = abs_pos_x + row_dx[yc]
+                    c.rect(cx_row - half_w, yc - 2.0 * scale_y, 2 * half_w, 4.0 * scale_y, stroke=0, fill=1)
+                c.restoreState()
+                _draw_stars_row(c, abs_pos_x + row_dx[top_c], top_c + up, scale_y)
+                _draw_stars_row(c, abs_pos_x + row_dx[bot_c], bot_c - down, scale_y)
+                c.setFillColorRGB(0, 0, 0)
+
+    c.setFont(font_name, font_size)
+    for ln, cx, by in zip(lines, centers, baselines):
+        if align == 'center' or shifted:
+            c.drawCentredString(cx, by, ln)
+        elif align == 'right':
+            c.drawRightString(cx, by, ln)
+        else:
+            c.drawString(cx, by, ln)
+
+    auteur_url = getattr(cfg, 'auteur_couv_url', '')
+    if auteur_url:
+        for ln, cx, by in zip(lines, centers, baselines):
+            tw = c.stringWidth(ln, font_name, font_size)
+            if align == 'center' or shifted:
+                x1 = cx - tw / 2
+            elif align == 'right':
+                x1 = cx - tw
+            else:
+                x1 = cx
+            c.linkURL(auteur_url, (x1, by - font_size * 0.2, x1 + tw, by + font_size), relative=0, thickness=0)
+
+
 def _draw_ours_column(c: canvas.Canvas, col_coords: tuple, cfg: Config):
     """
     Dessine la colonne "ours" et adapte la position ET la taille de tous ses
@@ -283,44 +451,7 @@ def _draw_ours_column(c: canvas.Canvas, col_coords: tuple, cfg: Config):
     # 4. Dessin du nom de l'auteur et de son lien (avec mise à l'échelle)
     auteur_text = getattr(cfg, 'auteur_couv', '')
     if auteur_text and 'auteur_pos_x_mm' in s1_cfg:
-        # On met à l'échelle la police en se basant sur le ratio vertical (le plus contraignant)
-        font_size = s1_cfg.get('auteur_font_size', 9) * scale_y
-        font_name = s1_cfg.get('auteur_font_name', 'Helvetica')
-        align = s1_cfg.get('auteur_align', 'center')
-
-        ref_pos_x_pt = mm_to_pt(s1_cfg.get('auteur_pos_x_mm', 0))
-        ref_pos_y_pt = mm_to_pt(s1_cfg.get('auteur_pos_y_mm', 0))
-
-        # Ajustement vertical pour compenser la différence SVG/PNG
-        auteur_offset_y_mm = s1_cfg.get('auteur_offset_y_mm', 0)
-        offset_y_pt = mm_to_pt(auteur_offset_y_mm)
-
-        abs_pos_x = x_col + (ref_pos_x_pt * scale_x)
-        abs_pos_y = y_col + (ref_pos_y_pt * scale_y) + offset_y_pt
-
-        c.setFont(font_name, font_size)
-        c.setFillColorRGB(0, 0, 0)
-
-        if align == 'center':
-            c.drawCentredString(abs_pos_x, abs_pos_y, auteur_text)
-        elif align == 'right':
-            c.drawRightString(abs_pos_x, abs_pos_y, auteur_text)
-        else:
-            c.drawString(abs_pos_x, abs_pos_y, auteur_text)
-
-        auteur_url = getattr(cfg, 'auteur_couv_url', '')
-        if auteur_url:
-            text_width = c.stringWidth(auteur_text, font_name, font_size)
-            link_height = font_size * 1.2
-            if align == 'center':
-                x1 = abs_pos_x - (text_width / 2)
-            elif align == 'right':
-                x1 = abs_pos_x - text_width
-            else:
-                x1 = abs_pos_x
-            y1 = abs_pos_y - (font_size * 0.2)
-            link_rect = (x1, y1, x1 + text_width, y1 + link_height)
-            c.linkURL(auteur_url, link_rect, relative=0, thickness=0)
+        _draw_auteur(c, cfg, s1_cfg, auteur_text, x_col, y_col, w_col, scale_x, scale_y)
 
     # 5. Dessin des rectangles de lien de l'ours (avec mise à l'échelle)
     ours_hyperlinks = s1_cfg.get('ours_hyperlinks', [])
@@ -1378,55 +1509,61 @@ def _draw_cucaracha_box(c: canvas.Canvas, box_coords: tuple, cfg: Config):
         except (ValueError, TypeError):
             font_size = 10.0
 
-        text_content = content_value.replace('\n', '<br/>')
+        text_content = _typo_bind(content_value).replace('\n', '<br/>')
         if c_cfg.get("text_style", "normal") == "italic":
             text_content = f"<i>{text_content}</i>"
 
         align_map = {"left": TA_LEFT, "center": TA_CENTER, "right": TA_RIGHT}
         alignment = align_map.get(c_cfg.get("text_align", "center"), TA_CENTER)
 
-        # Mode "auto" : réduit la font_size par pas de 0.5pt jusqu'à ce que
-        # le paragraphe rentre dans (content_w, content_h). Plancher configurable
-        # via `text_font_size_min` (défaut 5pt).
+        def _style(sz, ratio):
+            return ParagraphStyle('CucarachaText', fontName=font_name, fontSize=sz,
+                                  leading=sz * ratio, alignment=alignment)
+
+        # Mode "auto" : réduit la taille par pas (défaut 0.1pt) jusqu'à ce que le
+        # paragraphe rentre dans (content_w, content_h). Plancher : `text_font_size_min`.
         size_mode = c_cfg.get("text_font_size_mode", "fixed")
         if size_mode == "auto":
             try:
                 min_size = float(c_cfg.get("text_font_size_min", 5.0))
             except (ValueError, TypeError):
                 min_size = 5.0
-            current = font_size
-            while current >= min_size:
-                trial_style = ParagraphStyle(
-                    'CucarachaTextTrial',
-                    fontName=font_name,
-                    fontSize=current,
-                    leading=current * 1.2,  # leading plus serré pour maximiser
-                    alignment=alignment,
-                )
+            try:
+                step = max(0.05, float(c_cfg.get("text_font_size_step", 0.1)))
+            except (ValueError, TypeError):
+                step = 0.1
+            try:
+                max_size = float(c_cfg.get("text_font_size_max", 20.0))
+            except (ValueError, TypeError):
+                max_size = 20.0
+            font_size = max(font_size, max_size, min_size)  # on part du max et on descend
+            n_steps = int(round((font_size - min_size) / step)) if font_size > min_size else 0
+            chosen = min_size
+            for i in range(n_steps + 1):
+                current = round(font_size - i * step, 3)
+                if current < min_size:
+                    break
                 try:
-                    trial_p = Paragraph(text_content, trial_style)
-                    _, needed_h = trial_p.wrap(content_w, content_h + 10_000)
+                    _, needed_h = Paragraph(text_content, _style(current, 1.2)).wrap(content_w, content_h + 10_000)
                     if needed_h <= content_h:
-                        font_size = current
+                        chosen = current
                         break
                 except Exception:
                     pass
-                current -= 0.5
-            else:
-                # Aucune taille ne rentre : on garde le plancher (peut déborder mais
-                # au moins on rend quelque chose).
-                font_size = min_size
+            font_size = chosen
+            log.info(f"Cucaracha : taille de police calculée (auto) : {font_size:.1f} pt "
+                     f"(min {min_size:g} / max {max_size:g})")
             leading_ratio = 1.2
         else:
             leading_ratio = 1.3
+            log.info(f"Cucaracha : taille de police fixe : {font_size:.1f} pt")
 
-        text_style = ParagraphStyle(
-            'CucarachaText',
-            fontName=font_name,
-            fontSize=font_size,
-            leading=font_size * leading_ratio,
-            alignment=alignment
-        )
+        text_style = _style(font_size, leading_ratio)
+        # Largeur équilibrée : même nombre de lignes, mais longueurs homogènes
+        block_w = _balanced_width(text_content, text_style, content_w)
+        block_x = content_x + {TA_LEFT: 0.0, TA_CENTER: (content_w - block_w) / 2,
+                               TA_RIGHT: content_w - block_w}.get(alignment, 0.0)
         story = [Paragraph(text_content, text_style)]
-        frame = Frame(content_x, content_y, content_w, content_h, showBoundary=0)
+        frame = Frame(block_x, content_y, block_w, content_h, showBoundary=0,
+                      leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0)
         frame.addFromList(story, c)
