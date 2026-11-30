@@ -41,9 +41,18 @@ class Tooltip:
 
     def show_tooltip(self, event=None):
         """Crée et affiche la fenêtre du tooltip."""
-        x, y, _, _ = self.widget.bbox("insert")
-        x += self.widget.winfo_rootx() + 25
-        y += self.widget.winfo_rooty() + 25
+        if self.tooltip_window:
+            return
+        try:
+            box = self.widget.bbox("insert")
+        except Exception:
+            box = None
+        if box:
+            x = box[0] + self.widget.winfo_rootx() + 25
+            y = box[1] + self.widget.winfo_rooty() + 25
+        else:  # widget sans curseur d'insertion (ou invisible) : près du pointeur
+            x = self.widget.winfo_pointerx() + 15
+            y = self.widget.winfo_pointery() + 15
 
         # Créer une fenêtre Toplevel (petite fenêtre sans bordures)
         self.tooltip_window = tw = tk.Toplevel(self.widget)
