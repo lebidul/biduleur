@@ -1,7 +1,7 @@
 <!-- Agenda Le Bidul — fragment autonome pour bloc « HTML personnalisé » WordPress -->
 <style>
-.bdl{--bdl-ink:#1d1d1f;--bdl-mute:#6b6b70;--bdl-line:#e3e3e6;--bdl-accent:#d6336c;--bdl-bg:#fff;--bdl-head:#2b2f4a;--bdl-head2:#3a3f63;--bdl-soft:#f6f6f8;
-  font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--bdl-ink);max-width:1100px;margin:0 auto}
+.bdl{--bdl-ink:#1d1d1f;--bdl-mute:#6b6b70;--bdl-line:#e3e3e6;--bdl-accent:#d6336c;--bdl-style:#7a4fb5;--bdl-lieu:#1f5f7a;--bdl-bg:#fff;--bdl-head:#2b2f4a;--bdl-head2:#3a3f63;--bdl-soft:#f6f6f8;
+  font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--bdl-ink);max-width:100%;margin:0 auto;container:bdl/inline-size}
 .bdl *{box-sizing:border-box}
 .bdl h2{margin:0 0 .75rem;font-size:1.6rem}
 .bdl-filtres{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;padding:.8rem;background:var(--bdl-soft);border-radius:10px;margin-bottom:.8rem}
@@ -27,8 +27,8 @@
 .bdl-heure{color:var(--bdl-mute);font-size:.9rem}
 .bdl-festival{font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;color:var(--bdl-accent);font-weight:600}
 .bdl-titre{font-weight:600}
-.bdl-style{font-weight:400;color:var(--bdl-mute);font-size:.9rem}
-.bdl-lieu-nom{font-weight:600}
+.bdl-style{font-weight:400;font-style:italic;color:var(--bdl-style);font-size:.9rem}
+.bdl-lieu-nom{font-weight:600;color:var(--bdl-lieu)}
 .bdl-ville,.bdl-adresse{color:var(--bdl-mute);font-size:.88rem}
 .bdl-liens{list-style:none;display:flex;flex-wrap:wrap;gap:.25rem .6rem;margin:.25rem 0 0;padding:0;font-size:.85rem}
 .bdl-liens a{color:var(--bdl-accent);text-decoration:none;border-bottom:1px solid currentColor}
@@ -39,7 +39,9 @@
 .bdl-vide{display:none;padding:2rem;text-align:center;color:var(--bdl-mute)}
 .bdl-brefs{margin-top:2rem;padding:1rem 1.2rem;background:var(--bdl-soft);border-radius:10px}
 .bdl-brefs h3{margin-top:0}.bdl-brefs ul{margin:0;padding-left:1.1rem}.bdl-brefs li{margin:.35rem 0}
-@media(max-width:720px){
+@container bdl (max-width:820px){
+  .bdl table,.bdl tbody{display:block;width:100%}
+  .bdl td{min-width:0;max-width:100%;overflow-wrap:anywhere}
   .bdl thead{display:none}
   .bdl tr{display:block;padding:.8rem 0;border-bottom:1px solid var(--bdl-line)}
   .bdl td,.bdl td:nth-child(odd){display:block;border:0;padding:.15rem .6rem;background:transparent}

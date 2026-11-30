@@ -1,3 +1,17 @@
+# Bidul v1.9.7 - Agenda web : adresses, styles et mise en page adaptative
+
+## ✨ Nouveautés
+
+### Agenda web (WordPress, tableau)
+*   Adresse du lieu en deux lignes, ville après la rue : `21 Rue du Docteur Leroy,` / `72000 Le Mans`
+*   Les styles s'affichent en italique violet
+*   Nom du lieu dans une couleur propre (bleu-pétrole), distincte des artistes et spectacles
+*   Affichage en « cartes » selon la largeur de la colonne contenant l'agenda (et non de l'écran) :
+    le tableau ne passe plus sous la barre latérale du thème ; textes longs ne sont plus coupés
+
+## 🐛 Corrections
+*   GUI : erreur Tkinter `TypeError: cannot unpack non-iterable NoneType` à l'affichage de certaines infobulles
+
 # Bidul v1.9.6 - Markdown gras/italique dans les cellules, cucaracha auto-fit, nom d'auteur multi-lignes
 
 ## ✨ Nouveautés

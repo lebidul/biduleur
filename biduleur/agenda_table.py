@@ -102,8 +102,7 @@ def _lieu_info(row: dict | None) -> dict:
     if not row:
         return {}
     voie = " ".join(p for p in (row["adresse_numero"], row["adresse_voie"]) if p)
-    adresse = ", ".join(p for p in (voie, row["code_postal"]) if p)  # la ville est déjà affichée au-dessus
-    info = {"adresse": adresse if voie else "",
+    info = {"adresse": voie, "code_postal": row["code_postal"] if voie else "",
             "site": row["site"], "facebook": row["facebook"], "instagram": row["instagram"]}
     return {k: v for k, v in info.items() if v}
 
@@ -183,11 +182,14 @@ def _et(s) -> str:
 
 def _lieu_cell(ev: dict) -> str:
     out = [f'<div class="bdl-lieu-nom">{_e(ev["lieu"] or ev["ville"])}</div>']
-    if ev["lieu"] and ev["ville"]:
-        out.append(f'<div class="bdl-ville">{_e(ev["ville"])}</div>')
     info = ev["lieu_info"]
     if info.get("adresse"):
-        out.append(f'<div class="bdl-adresse">{_e(info["adresse"])}</div>')
+        # « 21 Rue du Docteur Leroy, » puis « 72000 Le Mans »
+        cp_ville = " ".join(p for p in (info.get("code_postal"), ev["ville"]) if p)
+        out.append(f'<div class="bdl-adresse">{_e(info["adresse"])}{"," if cp_ville else ""}'
+                   f'{"<br>" + _e(cp_ville) if cp_ville else ""}</div>')
+    elif ev["lieu"] and ev["ville"]:
+        out.append(f'<div class="bdl-ville">{_e(ev["ville"])}</div>')
     links = [(label, info[k]) for label, k in
              (("Site", "site"), ("Facebook", "facebook"), ("Instagram", "instagram"))
              if info.get(k)]
