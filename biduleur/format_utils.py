@@ -14,6 +14,7 @@ log = logging.getLogger(__name__)
 # Aliasé localement comme _PROPER_NOUNS_MAP pour conserver la convention
 # "module-private" dans format_utils.
 from biduleur.constants import PROPER_NOUNS_MAP as _PROPER_NOUNS_MAP
+from biduleur.markdown_utils import MARKS, md_to_html, strip_marks
 
 # Compilation d'une regex unique avec alternation, longueur décroissante pour
 # que les noms longs (ex. "Le Mans") matchent avant les courts ("Mans").
@@ -25,33 +26,50 @@ _PROPER_NOUNS_RE = re.compile(
 )
 
 
+# Mots après lesquels un nom propre est attendu : les mots capitalisés qui suivent
+# (dans le même segment) sont conservés tels quels ("hommage à Peter et Sloane").
+_PROPER_TRIGGERS = frozenset({
+    "à", "a", "de", "du", "des", "d", "aux", "avec", "par", "pour", "feat", "ft",
+    "to", "of", "with", "by", "for", "chez", "sur",
+})
+
+
 def _smart_lower(s: str) -> str:
     """
     Lowercase la chaîne en :
     1. Title-Casant les mots intégralement en majuscules (PARIS → Paris,
        BERLIN → Berlin, LE MANS → Le Mans, etc.)
-    2. Restaurant la casse correcte des noms de ville/pays connus listés
-       dans `_PROPER_NOUNS_MAP` (préserve les majuscules internes type
-       "Le Mans", "New York", "Saint-Pétersbourg").
+    2. Conservant la casse des mots capitalisés qui suivent une préposition
+       ("à", "de", "avec", "par"…) dans un même segment : noms propres.
+    3. Restaurant la casse correcte des noms de ville/pays connus listés
+       dans `_PROPER_NOUNS_MAP`.
 
     Exemples :
-        "concert in PARIS, France" → "concert in Paris, France"
-        "concert à le mans"        → "concert à Le Mans"
-        "festival LE MANS"         → "festival Le Mans"
-        "MILAN-BERLIN tour"        → "Milan-Berlin tour"
-        "Tribute to Mozart"        → "tribute to mozart" (Mozart pas dans le dict)
+        "concert in PARIS, France"     → "concert in Paris, France"
+        "festival LE MANS"             → "festival Le Mans"
+        "Hommage à Peter et Sloane"    → "hommage à Peter et Sloane"
+        "Rock et Pop"                  → "rock et pop"
     """
     if not s:
         return s
 
-    # Étape 1 : Title-Case des mots tout-en-majuscules ; lowercase pour le reste.
-    def _process(match: re.Match) -> str:
-        word = match.group(0)
-        if word.isupper():
-            return word.capitalize()
-        return word.lower()
+    state = {"after_trigger": False}
 
-    s = re.sub(r'[^\W\d_]+', _process, s, flags=re.UNICODE)
+    def _process(match: re.Match) -> str:
+        tok = match.group(0)
+        if not tok[0].isalpha():  # séparateur de segment : on réinitialise
+            state["after_trigger"] = False
+            return tok
+        if tok.isupper() and len(tok) > 1:
+            return tok.capitalize()
+        low = tok.lower()
+        if state["after_trigger"] and tok[0].isupper():
+            return tok  # nom propre après préposition
+        if low in _PROPER_TRIGGERS:
+            state["after_trigger"] = True
+        return low
+
+    s = re.sub(r'[^\W\d_]+|[,/+&()\-–;]', _process, s, flags=re.UNICODE)
 
     # Étape 2 : restaurer la casse correcte des noms propres connus.
     def _restore(match: re.Match) -> str:
@@ -256,7 +274,11 @@ def html_to_md(line: str) -> str:
 def capfirst(s):
     try:
         s = _to_str(s)
-        return s[:1].upper() + s[1:]
+        # saute les marqueurs gras/italique en tête pour capitaliser la 1re vraie lettre
+        i = 0
+        while i < len(s) and s[i] in MARKS:
+            i += 1
+        return s[:i] + s[i:i + 1].upper() + s[i + 1:]
     except:
         return ''
 
@@ -286,6 +308,11 @@ def _wp_link_or_text(raw: Any) -> str:
         url, display = s.split("|", 1)
         return f'<a href="{_wp_esc(_normalize_url(url))}" style="color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px">{_wp_esc(display)}</a>'
     return _wp_esc(s)
+
+
+def _wp_esc_md(s: Any) -> str:
+    """HTML-escape + interprétation du markdown **gras** / *italique*."""
+    return md_to_html(_wp_esc(s))
 
 
 def _wp_split_date(date_str: str) -> tuple:
@@ -364,19 +391,19 @@ def _wp_render_event(record: Dict) -> str:
     if festival:
         if style_fest:
             lines.append(
-                f'<div class="bdul-nuit-festival">{_wp_esc(festival)} '
-                f'<em>({_wp_esc(style_fest)})</em></div>'
+                f'<div class="bdul-nuit-festival">{_wp_esc_md(festival)} '
+                f'<em>({_wp_esc_md(style_fest)})</em></div>'
             )
         else:
-            lines.append(f'<div class="bdul-nuit-festival">{_wp_esc(festival)}</div>')
+            lines.append(f'<div class="bdul-nuit-festival">{_wp_esc_md(festival)}</div>')
 
     # Ligne 2 : artistes/spectacles bold + [style italic] séparés par +
     if items:
         parts = []
         for label, style in items:
-            part = f'<strong>{_wp_esc(label)}</strong>'
+            part = f'<strong>{_wp_esc_md(label)}</strong>'
             if style:
-                part += f' <span class="bdul-nuit-style">[{_wp_esc(style)}]</span>'
+                part += f' <span class="bdul-nuit-style">[{_wp_esc_md(style)}]</span>'
             parts.append(part)
         artists_html = '<span class="bdul-nuit-plus">+</span>'.join(parts)
         lines.append(f'<div class="bdul-nuit-artists">{artists_html}</div>')
@@ -385,7 +412,7 @@ def _wp_render_event(record: Dict) -> str:
     lieu_ville_parts = [p for p in (lieu, ville) if p and p.lower() != 'nan']
     if lieu_ville_parts:
         lines.append(
-            f'<div class="bdul-nuit-lieu">{_wp_esc(", ".join(lieu_ville_parts))}</div>'
+            f'<div class="bdul-nuit-lieu">{_wp_esc_md(", ".join(lieu_ville_parts))}</div>'
         )
 
     # Ligne 4 : Heure — Tarif

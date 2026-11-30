@@ -1,4 +1,5 @@
 import math
+from biduleur.markdown_utils import md_to_marks, marks_to_html
 from biduleur.format_utils import format_evenement, format_info, format_lieu, fmt_prix, fmt_heure, format_artists_styles, fmt_link, capfirst, fmt_virgule, format_style, _to_str
 from biduleur.constants import DATE, COLONNE_INFO, COLONNE_FESTIVALS, FESTIVAL, STYLE_FESTIVAL, VILLE, LIEU, PRIX, HORAIRE, GENRE_EVT_IMAGE, BIDUL_COL, SUBFEST_PREFIX, P_MD_OPEN_DATE, P_MD_CLOSE_DATE, P_MD_OPEN_DATE_AGENDA, P_MD_CLOSE, P_MD_OPEN, P_MD_POST_OPEN
 from typing import Dict, Tuple, Optional
@@ -36,7 +37,14 @@ def _format_bidul_num(val) -> str:
     return s
 
 
-def parse_bidul_event(
+def parse_bidul_event(*args, **kwargs):
+    """Voir _parse_bidul_event_impl ; convertit en plus les marqueurs gras/italique
+    markdown (**gras**, *italique*) des cellules en balises HTML dans les sorties."""
+    result = _parse_bidul_event_impl(*args, **kwargs)
+    return tuple(marks_to_html(r) if isinstance(r, str) else r for r in result)
+
+
+def _parse_bidul_event_impl(
         event: Dict,
         current_date: str = None,
         festival_in_date_header: bool = False,
@@ -68,6 +76,15 @@ def parse_bidul_event(
         return v
 
     event = {key: _clean(value) for key, value in event.items()}
+
+    # Markdown gras/italique dans les cellules (hors date, n° de bidul et clés internes)
+    def _md(v):
+        if isinstance(v, dict):
+            return {k: _md(x) for k, x in v.items()}
+        return md_to_marks(v)
+
+    event = {k: (v if (k in (DATE, BIDUL_COL) or k == '_spectacle_col_sets') else _md(v))
+             for k, v in event.items()}
 
     # Initialisation des lignes
     line_bidul = ""

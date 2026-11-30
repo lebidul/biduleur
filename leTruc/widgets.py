@@ -314,7 +314,7 @@ def _create_cucaracha_section(parent, app, ui_row):
                                              width=5)
 
     Tooltip(app.cucaracha_font_combo, text="Choisissez la famille de police pour le texte de la boîte.")
-    Tooltip(app.cucaracha_font_size_entry, text="Définissez la taille de la police en points (pt).")
+    Tooltip(app.cucaracha_font_size_entry, text="Taille de la police en points (pt). Les décimales sont acceptées (ex : 7.3).")
 
     # Organisation des widgets de police
     app.cucaracha_font_label.pack(side=tk.LEFT)
@@ -342,6 +342,8 @@ def _create_cucaracha_section(parent, app, ui_row):
     rb_auto.pack(side=tk.LEFT, padx=(0, 10))
     tk.Label(app.cucaracha_dyn_frame, text="Min (pt) :").pack(side=tk.LEFT)
     tk.Entry(app.cucaracha_dyn_frame, textvariable=app.cucaracha_font_size_min_var, width=4).pack(side=tk.LEFT)
+    tk.Label(app.cucaracha_dyn_frame, text="Max (pt) :").pack(side=tk.LEFT, padx=(10, 0))
+    tk.Entry(app.cucaracha_dyn_frame, textvariable=app.cucaracha_font_size_max_var, width=4).pack(side=tk.LEFT)
     Tooltip(rb_fixed, text="La taille reste celle définie ci-dessus. Si le texte ne rentre pas, il est tronqué.")
     Tooltip(rb_auto,
             text="La taille est réduite automatiquement (pas de 0.5pt) jusqu'à ce que le texte tienne dans la boîte,\n"
