@@ -14,6 +14,7 @@ log = logging.getLogger(__name__)
 # Aliasé localement comme _PROPER_NOUNS_MAP pour conserver la convention
 # "module-private" dans format_utils.
 from biduleur.constants import PROPER_NOUNS_MAP as _PROPER_NOUNS_MAP
+from biduleur.markdown_utils import MARKS, md_to_html, strip_marks
 
 # Compilation d'une regex unique avec alternation, longueur décroissante pour
 # que les noms longs (ex. "Le Mans") matchent avant les courts ("Mans").
@@ -273,7 +274,11 @@ def html_to_md(line: str) -> str:
 def capfirst(s):
     try:
         s = _to_str(s)
-        return s[:1].upper() + s[1:]
+        # saute les marqueurs gras/italique en tête pour capitaliser la 1re vraie lettre
+        i = 0
+        while i < len(s) and s[i] in MARKS:
+            i += 1
+        return s[:i] + s[i:i + 1].upper() + s[i + 1:]
     except:
         return ''
 
@@ -303,6 +308,11 @@ def _wp_link_or_text(raw: Any) -> str:
         url, display = s.split("|", 1)
         return f'<a href="{_wp_esc(_normalize_url(url))}" style="color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px">{_wp_esc(display)}</a>'
     return _wp_esc(s)
+
+
+def _wp_esc_md(s: Any) -> str:
+    """HTML-escape + interprétation du markdown **gras** / *italique*."""
+    return md_to_html(_wp_esc(s))
 
 
 def _wp_split_date(date_str: str) -> tuple:
@@ -381,19 +391,19 @@ def _wp_render_event(record: Dict) -> str:
     if festival:
         if style_fest:
             lines.append(
-                f'<div class="bdul-nuit-festival">{_wp_esc(festival)} '
-                f'<em>({_wp_esc(style_fest)})</em></div>'
+                f'<div class="bdul-nuit-festival">{_wp_esc_md(festival)} '
+                f'<em>({_wp_esc_md(style_fest)})</em></div>'
             )
         else:
-            lines.append(f'<div class="bdul-nuit-festival">{_wp_esc(festival)}</div>')
+            lines.append(f'<div class="bdul-nuit-festival">{_wp_esc_md(festival)}</div>')
 
     # Ligne 2 : artistes/spectacles bold + [style italic] séparés par +
     if items:
         parts = []
         for label, style in items:
-            part = f'<strong>{_wp_esc(label)}</strong>'
+            part = f'<strong>{_wp_esc_md(label)}</strong>'
             if style:
-                part += f' <span class="bdul-nuit-style">[{_wp_esc(style)}]</span>'
+                part += f' <span class="bdul-nuit-style">[{_wp_esc_md(style)}]</span>'
             parts.append(part)
         artists_html = '<span class="bdul-nuit-plus">+</span>'.join(parts)
         lines.append(f'<div class="bdul-nuit-artists">{artists_html}</div>')
@@ -402,7 +412,7 @@ def _wp_render_event(record: Dict) -> str:
     lieu_ville_parts = [p for p in (lieu, ville) if p and p.lower() != 'nan']
     if lieu_ville_parts:
         lines.append(
-            f'<div class="bdul-nuit-lieu">{_wp_esc(", ".join(lieu_ville_parts))}</div>'
+            f'<div class="bdul-nuit-lieu">{_wp_esc_md(", ".join(lieu_ville_parts))}</div>'
         )
 
     # Ligne 4 : Heure — Tarif

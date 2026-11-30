@@ -1,3 +1,31 @@
+# Bidul v1.9.6 - Markdown gras/italique dans les cellules, cucaracha auto-fit, nom d'auteur multi-lignes
+
+## ✨ Nouveautés
+
+### Gras / italique forcés depuis le tableur
+*   Toutes les cellules acceptent `**gras**`, `*italique*` et `***gras + italique***`
+    (ex. `**Marie Dupont**` dans ARTISTE). Une `*` isolée (« * gratuit », « 2 * 3 ») reste telle quelle
+*   Fonctionne dans le PDF, le tableau agenda web et le rendu WordPress « Le Bidul de nuit »
+*   Code : `biduleur/markdown_utils.py`. Ne permet que d'ajouter gras/italique, pas d'en retirer
+
+### Cucaracha
+*   Taille de police décimale (saisie `7.3` ou `7,3`), pas de 0,1 pt en mode auto
+*   Mode auto : cherche désormais la plus grande taille qui tient entre **Min** et **Max**
+    (nouveau champ « Max (pt) », 20 par défaut), au lieu de seulement réduire
+*   Lignes équilibrées ; guillemets « » et ponctuation haute insécables (plus de « » orphelin)
+*   La taille calculée est écrite dans le log
+
+### Ours : nom de l'auteur de la couverture
+*   Un nom trop long passe sur plusieurs lignes à droite du libellé « Visuel : » ; les rangées
+    d'étoiles qui l'encadrent sont masquées puis redessinées plus bas (réglages `auteur_wrap_*`
+    et `auteur_grow_up_ratio` dans `section_1`)
+
+### Style
+*   Les mots capitalisés qui suivent une préposition (à, de, avec, par…) gardent leur majuscule :
+    « hommage à Peter et Sloane »
+
+---
+
 # Bidul v1.9.5 - agenda.html : lieux par alias, sous-groupes de festival, stories Instagram
 
 ## ✨ Nouveautés

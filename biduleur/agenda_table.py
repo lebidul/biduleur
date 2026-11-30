@@ -21,6 +21,7 @@ from biduleur.constants import (
 )
 from biduleur.csv_utils import JOURS_SEMAINE, MOIS_FR, _month_label_from_filename, read_and_sort_file
 from biduleur.format_utils import _to_str, fmt_prix
+from biduleur.markdown_utils import md_to_html, strip_marks
 
 log = logging.getLogger(__name__)
 
@@ -172,7 +173,12 @@ def build_events(records: list[dict], periods: list[tuple[int, int]], lieux: Lie
 
 # ------------------------------------------------------------- rendu HTML
 def _e(s) -> str:
-    return html.escape(str(s), quote=True)
+    return html.escape(strip_marks(str(s)), quote=True)
+
+
+def _et(s) -> str:
+    """Comme _e mais interprète le markdown **gras** / *italique* des cellules."""
+    return md_to_html(html.escape(str(s), quote=True))
 
 
 def _lieu_cell(ev: dict) -> str:
@@ -194,11 +200,11 @@ def _lieu_cell(ev: dict) -> str:
 def _event_cell(ev: dict) -> str:
     out = []
     if ev["festival"]:
-        sub = f' <span class="bdl-style">({_e(ev["festival_style"])})</span>' if ev["festival_style"] else ""
-        out.append(f'<div class="bdl-festival">{_e(ev["festival"])}{sub}</div>')
+        sub = f' <span class="bdl-style">({_et(ev["festival_style"])})</span>' if ev["festival_style"] else ""
+        out.append(f'<div class="bdl-festival">{_et(ev["festival"])}{sub}</div>')
     for t in ev["titres"]:
-        sub = f' <span class="bdl-style">{_e(t["style"])}</span>' if t["style"] else ""
-        out.append(f'<div class="bdl-titre">{_e(t["titre"])}{sub}</div>')
+        sub = f' <span class="bdl-style">{_et(t["style"])}</span>' if t["style"] else ""
+        out.append(f'<div class="bdl-titre">{_et(t["titre"])}{sub}</div>')
     return "".join(out)
 
 
