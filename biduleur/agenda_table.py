@@ -20,8 +20,9 @@ from biduleur.constants import (
     STYLE_FESTIVAL, VILLE,
 )
 from biduleur.csv_utils import JOURS_SEMAINE, MOIS_FR, _month_label_from_filename, read_and_sort_file
-from biduleur.format_utils import _to_str, fmt_prix
-from biduleur.markdown_utils import md_to_html, strip_marks
+from biduleur.constants import GENRE_EVT_CONCERT
+from biduleur.format_utils import _to_str, capfirst, fmt_prix
+from biduleur.markdown_utils import md_to_marks, strip_marks
 
 log = logging.getLogger(__name__)
 
@@ -131,7 +132,8 @@ def build_events(records: list[dict], periods: list[tuple[int, int]], lieux: Lie
     """Retourne (événements datés, « coups de coeur / en bref »)."""
     events, brefs = [], []
     for rec in records:
-        g = lambda k: _to_str(rec.get(k, "")).strip()
+        # L'agenda web ignore le balisage markdown (**gras**, *italique*) du tableur.
+        g = lambda k: strip_marks(md_to_marks(_to_str(rec.get(k, "")))).strip()
         titres, types = [], []
         for s in rec.get("_spectacle_col_sets", []):
             genre = g(s["genre"]).lower()
@@ -140,9 +142,15 @@ def build_events(records: list[dict], periods: list[tuple[int, int]], lieux: Lie
                 continue
             if "|" in nom:  # lien Excel -> "url|texte"
                 nom = nom.split("|", 1)[1]
-            titre = f"« {nom} » {artiste}".strip() if nom else artiste
+            # Casse identique au PDF : concert → ARTISTE en capitales ;
+            # sinon (spectacle vivant) 1re lettre en majuscule pour le spectacle et l'artiste.
+            if genre == GENRE_EVT_CONCERT:
+                artiste = artiste.upper()
+            else:
+                artiste = capfirst(artiste) if artiste else ""
+            titre = f"« {capfirst(nom)} » {artiste}".strip() if nom else artiste
             if titre or style:
-                titres.append({"titre": titre or style, "style": style if titre else ""})
+                titres.append({"titre": titre or capfirst(style), "style": style if titre else ""})
             if genre in TYPES:
                 types.append(TYPES[genre])
         festival = g(FESTIVAL)
@@ -175,9 +183,7 @@ def _e(s) -> str:
     return html.escape(strip_marks(str(s)), quote=True)
 
 
-def _et(s) -> str:
-    """Comme _e mais interprète le markdown **gras** / *italique* des cellules."""
-    return md_to_html(html.escape(str(s), quote=True))
+_et = _e  # le markdown du tableur est ignoré dans l'agenda web
 
 
 def _lieu_cell(ev: dict) -> str:
