@@ -1,3 +1,13 @@
+# Bidul v1.9.8 - Agenda web : casse alignée sur le PDF, markdown ignoré
+
+## ✨ Nouveautés
+
+### Agenda web (tableau WordPress)
+*   Artistes et spectacles avec la même casse que le PDF : artiste de concert en CAPITALES, spectacle et artiste de spectacle vivant avec majuscule initiale
+*   Festival / événement affichés avec leur casse d'origine (plus de majuscules forcées)
+*   Le balisage markdown du tableur (`**gras**`, `*italique*`) est ignoré dans l'agenda web (il reste actif dans le PDF et le rendu « Le Bidul de nuit »)
+*   Texte en gras forcé : poids 700 au lieu du gras maximal
+
 # Bidul v1.9.7 - Agenda web : adresses, styles et mise en page adaptative
 
 ## ✨ Nouveautés
