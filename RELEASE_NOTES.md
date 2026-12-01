@@ -1,3 +1,12 @@
+# Bidul v1.9.9 - Agenda web : liens dans « Coups de cœur et en bref »
+
+## ✨ Nouveautés
+
+### Agenda web (tableau WordPress)
+*   « Coups de cœur et en bref » : le nom du festival / de l'événement (ou, à défaut, chaque titre) devient un lien
+    vers l'URL saisie dans « NOM SPECTACLE 1 (SV) » (URL seule ou format `url|texte`), ouvert dans un nouvel onglet
+*   Une URL seule dans « NOM SPECTACLE » n'est plus affichée comme titre d'événement
+
 # Bidul v1.9.8 - Agenda web : casse alignée sur le PDF, markdown ignoré
 
 ## ✨ Nouveautés

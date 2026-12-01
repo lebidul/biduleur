@@ -134,14 +134,20 @@ def build_events(records: list[dict], periods: list[tuple[int, int]], lieux: Lie
     for rec in records:
         # L'agenda web ignore le balisage markdown (**gras**, *italique*) du tableur.
         g = lambda k: strip_marks(md_to_marks(_to_str(rec.get(k, "")))).strip()
-        titres, types = [], []
+        titres, types, liens = [], [], []
         for s in rec.get("_spectacle_col_sets", []):
             genre = g(s["genre"]).lower()
             nom, artiste, style = g(s["spectacle"]), g(s["artiste"]), g(s["style"])
             if genre == "img":
                 continue
+            url = ""
             if "|" in nom:  # lien Excel -> "url|texte"
-                nom = nom.split("|", 1)[1]
+                url, nom = nom.split("|", 1)
+            elif re.match(r"https?://\S+$", nom, re.I) or re.match(r"www\.\S+$", nom, re.I):
+                url, nom = nom, ""  # URL seule : c'est un lien, pas un titre
+            url = url.strip()
+            if url:
+                liens.append(url)
             # Casse identique au PDF : concert → ARTISTE en capitales ;
             # sinon (spectacle vivant) 1re lettre en majuscule pour le spectacle et l'artiste.
             if genre == GENRE_EVT_CONCERT:
@@ -150,7 +156,8 @@ def build_events(records: list[dict], periods: list[tuple[int, int]], lieux: Lie
                 artiste = capfirst(artiste) if artiste else ""
             titre = f"« {capfirst(nom)} » {artiste}".strip() if nom else artiste
             if titre or style:
-                titres.append({"titre": titre or capfirst(style), "style": style if titre else ""})
+                titres.append({"titre": titre or capfirst(style), "style": style if titre else "",
+                               "url": url})
             if genre in TYPES:
                 types.append(TYPES[genre])
         festival = g(FESTIVAL)
@@ -158,6 +165,7 @@ def build_events(records: list[dict], periods: list[tuple[int, int]], lieux: Lie
             "festival": festival if festival.lower() != "nan" else "",
             "festival_style": g(STYLE_FESTIVAL),
             "titres": titres,
+            "lien": liens[0] if liens else "",
             "types": sorted(set(types)),
             "heure": g(HORAIRE) if g(HORAIRE).lower() != "inc" else "",
             "lieu": g(LIEU), "ville": g(VILLE) or "Le Mans",  # ville vide = Le Mans
@@ -235,11 +243,24 @@ def _row(ev: dict) -> str:
     )
 
 
+def _href(url: str) -> str:
+    url = _clean_url(url).strip()
+    return url if re.match(r"(https?://|mailto:)", url, re.I) else "https://" + url
+
+
+def _a(text: str, url: str) -> str:
+    return (f'<a href="{_e(_href(url))}" target="_blank" rel="noopener">{text}</a>' if url else text)
+
+
 def _bref(item: dict) -> str:
-    main = item["festival"] or " + ".join(t["titre"] for t in item["titres"])
+    if item["festival"]:
+        main = _a(f'<strong>{_e(_clean_url(item["festival"]))}</strong>', item.get("lien", ""))
+    else:
+        main = " + ".join(_a(f'<strong>{_e(t["titre"])}</strong>', t.get("url", "") or item.get("lien", ""))
+                          for t in item["titres"])
     sub = f' <span class="bdl-style">{_e(item["festival_style"])}</span>' if item["festival_style"] else ""
     where = ", ".join(p for p in (item["lieu"], item["ville"]) if p)
-    return f'<li><strong>{_e(_clean_url(main))}</strong>{sub}{" — " + _e(where) if where else ""}</li>'
+    return f'<li>{main}{sub}{" — " + _e(where) if where else ""}</li>'
 
 
 def render_html(events: list[dict], brefs: list[dict], title: str) -> str:
