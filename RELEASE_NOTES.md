@@ -1,4 +1,4 @@
-# Bidul v1.9.10 - Agenda web : ouverture sur le jour courant, filtres toujours visibles
+# Bidul v1.9.10 - Agenda web : ouverture sur le jour courant
 
 ## ✨ Nouveautés
 
@@ -6,13 +6,15 @@
 *   À l'ouverture de la page, le tableau défile jusqu'au premier événement d'aujourd'hui (ou du
     prochain jour avec événements) et surligne ce jour en jaune pâle ; tout le mois reste affiché
     et filtrable. Si le mois est passé ou pas encore commencé, la page reste en haut
-*   Le défilement tient compte de l'en-tête fixe du thème (même quand son menu passe sur 2 lignes)
-    et de la barre de filtres : la première ligne du jour n'est plus masquée
-*   Barre de filtres toujours visible pendant le défilement, collée sous l'en-tête du thème
-    (positionnement en JS : le conteneur `overflow:hidden` du thème neutralise `position:sticky`)
-*   Quand la colonne est étroite (mobile, colonne de thème étroite) : la barre se réduit à la
-    recherche + un bouton « Filtres (n) » qui déplie ville / type / jour / gratuit
-*   Code : `biduleur/templates/agenda_table.html`
+*   Le défilement tient compte de l'en-tête fixe du thème (même quand son menu passe sur 2 lignes) :
+    la première ligne du jour n'est plus masquée
+*   Les filtres restent affichés en permanence, dans le tableau (pas de barre fixe ni de bouton)
+
+## 🐛 Corrections
+*   WordPress transformait les `&&` du script en `&#038;&#038;` dès qu'un caractère `<` le précédait,
+    ce qui rendait tout le script invalide (ni défilement, ni filtres). Le script ne contient plus
+    aucun `<`, et la génération échoue explicitement si on en réintroduit un
+*   Code : `biduleur/templates/agenda_table.html`, `biduleur/agenda_table.py`
 
 ---
 

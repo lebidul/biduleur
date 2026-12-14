@@ -4,11 +4,7 @@
   font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--bdl-ink);max-width:100%;margin:0 auto;container:bdl/inline-size}
 .bdl *{box-sizing:border-box}
 .bdl h2{margin:0 0 .75rem;font-size:1.6rem}
-.bdl-bar{margin-bottom:.8rem}
-.bdl-filtres{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;padding:.8rem;background:var(--bdl-soft);border-radius:10px}
-.bdl-filtres.bdl-stuck{position:fixed;z-index:999;border-radius:0 0 10px 10px;box-shadow:0 6px 14px rgba(0,0,0,.18)}
-.bdl-more{display:contents}
-.bdl-toggle{display:none;padding:.5rem .9rem;border:1px solid var(--bdl-line);border-radius:8px;background:#fff;font:inherit;color:inherit;cursor:pointer;white-space:nowrap}
+.bdl-filtres{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;padding:.8rem;background:var(--bdl-soft);border-radius:10px;margin-bottom:.8rem}
 .bdl-filtres input[type=search],.bdl-filtres select{padding:.5rem .7rem;border:1px solid var(--bdl-line);border-radius:8px;font:inherit;background:#fff;min-width:0}
 .bdl-filtres input[type=search]{flex:1 1 220px}
 .bdl-filtres label{display:flex;gap:.35rem;align-items:center;cursor:pointer;white-space:nowrap}
@@ -46,11 +42,6 @@
 .bdl-brefs{margin-top:2rem;padding:1rem 1.2rem;background:var(--bdl-soft);border-radius:10px}
 .bdl-brefs h3{margin-top:0}.bdl-brefs ul{margin:0;padding-left:1.1rem}.bdl-brefs li{margin:.35rem 0}
 @container bdl (max-width:820px){
-  .bdl-filtres input[type=search]{flex:1 1 150px}
-  .bdl-toggle{display:inline-block}
-  .bdl-more{display:none;flex:1 1 100%;flex-wrap:wrap;gap:.6rem;max-height:60vh;overflow:auto}
-  .bdl-filtres.bdl-open .bdl-more{display:flex}
-  .bdl-more select{flex:1 1 140px}
   .bdl table,.bdl tbody{display:block;width:100%}
   .bdl td{min-width:0;max-width:100%;overflow-wrap:anywhere}
   .bdl thead{display:none}
@@ -63,17 +54,14 @@
 </style>
 <div class="bdl" id="bdl">
   <h2>{{TITLE}}</h2>
-  <div class="bdl-bar" id="bdl-bar"><div class="bdl-filtres" id="bdl-filtres">
+  <div class="bdl-filtres">
     <input type="search" id="bdl-q" placeholder="Rechercher un artiste, un lieu, une ville…" aria-label="Rechercher">
-    <button type="button" class="bdl-toggle" id="bdl-toggle" aria-expanded="false" aria-controls="bdl-more">Filtres</button>
-    <div class="bdl-more" id="bdl-more">
     <select id="bdl-ville" aria-label="Ville"><option value="">Toutes les villes</option>{{VILLES}}</select>
     <select id="bdl-type" aria-label="Type"><option value="">Tous les types</option><option>Concert</option><option>Spectacle</option></select>
     <select id="bdl-date" aria-label="Jour"><option value="">Tous les jours</option>{{JOURS}}</select>
     <label><input type="checkbox" id="bdl-gratuit"> Gratuit</label>
     <button type="button" class="bdl-reset" id="bdl-reset">Réinitialiser</button>
-    </div>
-  </div></div>
+  </div>
   <div class="bdl-count" id="bdl-count" aria-live="polite"></div>
   <table>
     <thead><tr>
@@ -100,8 +88,6 @@
       var ds=r.dataset, ok=(!q||ds.search.indexOf(q)>-1)&&(!v||ds.ville===v)&&(!t||ds.types.split(',').indexOf(t)>-1)&&(!d||ds.date===d)&&(!g||ds.gratuit==='1');
       r.hidden=!ok; if(ok)n++;
     });
-    var act=(v?1:0)+(t?1:0)+(d?1:0)+(g?1:0);
-    $('bdl-toggle').textContent='Filtres'+(act?' ('+act+')':'');
     $('bdl-count').textContent=n+' événement'+(n>1?'s':'')+' sur {{COUNT}}';
     $('bdl-vide').style.display=n?'none':'block';
   }
@@ -116,55 +102,34 @@
       [].forEach.call(root.querySelectorAll('th'),function(h){h.removeAttribute('aria-sort')});
       th.setAttribute('aria-sort',dir===1?'ascending':'descending');
       var f=key[b.dataset.k];
-      rows.sort(function(a,c){var x=f(a),y=f(c);return x<y?-dir:x>y?dir:0}).forEach(function(r){tbody.appendChild(r)});
+      rows.sort(function(a,c){var x=f(a),y=f(c);return y>x?-dir:x>y?dir:0}).forEach(function(r){tbody.appendChild(r)});
     });
   });
   apply();
-  $('bdl-toggle').addEventListener('click',function(){
-    var o=fil.classList.toggle('bdl-open'); this.setAttribute('aria-expanded',o?'true':'false')});
-
-  // Filtres toujours visibles : le thème WordPress enferme la page dans un conteneur
-  // « overflow:hidden » qui neutralise position:sticky, d'où ce positionnement en JS.
-  // On tient aussi compte de l'en-tête fixe du thème (même s'il déborde de sa boîte).
-  var bar=$('bdl-bar'), fil=$('bdl-filtres'), stuck=false;
-  function headerInfo(){
-    var x=innerWidth/2, y=3, box=0, bottom=0;
-    for(var k=0;k<3&&document.elementsFromPoint;k++){
-      var found=null, stack=document.elementsFromPoint(x,y);
-      for(var i=0;i<stack.length&&!found;i++){
+  // ATTENTION : jamais de signe « inférieur à » dans ce script. WordPress y voit un début de balise
+  // et transforme les « && » qui suivent en « &#038;&#038; », ce qui casse tout le script.
+  // Bas (en px) de l'en-tête fixe du thème, y compris un menu qui déborde de sa boîte.
+  function headerBottom(){
+    var y=3, bottom=0;
+    for(var k=3;k>0&&document.elementsFromPoint;k--){
+      var found=null, stack=document.elementsFromPoint(innerWidth/2,y);
+      for(var i=0;stack.length>i&&!found;i++){
         if(root.contains(stack[i])||stack[i].contains(root)) continue;
         for(var h=stack[i];h&&h!==document.body&&!found;h=h.parentElement){
           var p=getComputedStyle(h).position; if(p==='fixed'||p==='sticky') found=h;
         }
       }
       if(!found) break;
-      var r=found.getBoundingClientRect(), b=r.bottom;
-      [].forEach.call(found.querySelectorAll('*'),function(c){var cr=c.getBoundingClientRect(); if(cr.height>0&&cr.bottom>b&&cr.bottom<innerHeight/2)b=cr.bottom});
-      box=r.bottom; bottom=b; y=b+2;
+      var b=found.getBoundingClientRect().bottom;
+      [].forEach.call(found.querySelectorAll('*'),function(c){var cr=c.getBoundingClientRect(); if(cr.height>0&&cr.bottom>b&&innerHeight/2>cr.bottom)b=cr.bottom});
+      bottom=b; y=b+2;
     }
-    return {box:box,bottom:bottom};
+    return bottom;
   }
-  function stick(){
-    var hi=headerInfo(), wr=bar.getBoundingClientRect(), rr=root.getBoundingClientRect();
-    var h=stuck?parseFloat(bar.style.height):fil.offsetHeight;
-    if(wr.top<=hi.bottom&&rr.bottom>0){
-      var extra=Math.max(0,hi.bottom-hi.box);
-      if(!stuck){bar.style.height=h+'px'; fil.classList.add('bdl-stuck'); stuck=true}
-      fil.style.top=Math.min(hi.box,rr.bottom-h-extra)+'px';
-      fil.style.left=wr.left+'px'; fil.style.width=wr.width+'px';
-      fil.style.paddingTop='calc(.8rem + '+extra+'px)';
-    }else if(stuck){
-      stuck=false; bar.style.height=''; fil.classList.remove('bdl-stuck');
-      fil.style.top=fil.style.left=fil.style.width=fil.style.paddingTop='';
-    }
-  }
-  var tick=false, req=function(){if(!tick){tick=true;requestAnimationFrame(function(){tick=false;stick()})}};
-  addEventListener('scroll',req,{passive:true}); addEventListener('resize',req);
-
-  // À l'ouverture : fait défiler jusqu'au premier événement d'aujourd'hui (ou du prochain jour
-  // avec événements), juste sous l'en-tête et les filtres, et le met en évidence.
+  // À l'ouverture : défile jusqu'au premier événement d'aujourd'hui (ou du prochain jour avec
+  // événements), juste sous l'en-tête du thème, et le met en évidence.
   // Rien ne bouge si le mois est passé ou pas encore commencé.
-  var now=new Date(), pad=function(x){return (x<10?'0':'')+x},
+  var now=new Date(), pad=function(x){return (10>x?'0':'')+x},
       today=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate());
   var first=rows.filter(function(r){return r.dataset.date>=today})[0];
   if(first&&first!==rows[0]){
@@ -173,15 +138,12 @@
     ['wheel','touchstart','keydown','pointerdown'].forEach(function(e){addEventListener(e,function(){touched=true},{passive:true,once:true})});
     var align=function(){
       if(touched) return;
-      var hi=headerInfo(), h=stuck?parseFloat(bar.style.height):fil.offsetHeight;
-      var d=first.getBoundingClientRect().top-(hi.bottom+h+8);
+      var d=first.getBoundingClientRect().top-(headerBottom()+8);
       if(Math.abs(d)>2) scrollBy(0,d);
-      stick();
     };
     // plusieurs passes : l'en-tête du thème ne devient fixe qu'une fois la page défilée
     var go=function(){align(); setTimeout(align,350); setTimeout(align,1000)};
     document.readyState==='complete'?go():addEventListener('load',go);
   }
-  stick();
 })();
 </script>
