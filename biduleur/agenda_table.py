@@ -298,6 +298,10 @@ def render_agenda_table(input_file: str, filename_2: str | None = None,
     title = f"Agenda {mois} {periods[-1][0]}"
     # Pas de ligne vide : l'éditeur WordPress y insérerait des <p>/<br> (wpautop).
     fragment = "\n".join(l for l in render_html(events, brefs, title).splitlines() if l.strip())
+    script = fragment[fragment.index("<script>"):]
+    if "<" in script[len("<script>"):-len("</script>")]:
+        # WordPress prend ce « < » pour une balise et réécrit les « && » suivants en « &#038;&#038; »
+        raise ValueError("agenda_table.html : le script ne doit contenir aucun caractère « < » (WordPress le casserait)")
     stats = {"evenements": len(events), "brefs": len(brefs),
              "lieux_enrichis": sum(1 for e in events if e["lieu_info"]),
              "lieux_sans_correspondance": sorted({f'{e["lieu"]} ({e["ville"]})' for e in events if not e["lieu_info"]})}

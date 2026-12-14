@@ -1,3 +1,23 @@
+# Bidul v1.9.10 - Agenda web : ouverture sur le jour courant
+
+## ✨ Nouveautés
+
+### Agenda web (tableau WordPress)
+*   À l'ouverture de la page, le tableau défile jusqu'au premier événement d'aujourd'hui (ou du
+    prochain jour avec événements) et surligne ce jour en jaune pâle ; tout le mois reste affiché
+    et filtrable. Si le mois est passé ou pas encore commencé, la page reste en haut
+*   Le défilement tient compte de l'en-tête fixe du thème (même quand son menu passe sur 2 lignes) :
+    la première ligne du jour n'est plus masquée
+*   Les filtres restent affichés en permanence, dans le tableau (pas de barre fixe ni de bouton)
+
+## 🐛 Corrections
+*   WordPress transformait les `&&` du script en `&#038;&#038;` dès qu'un caractère `<` le précédait,
+    ce qui rendait tout le script invalide (ni défilement, ni filtres). Le script ne contient plus
+    aucun `<`, et la génération échoue explicitement si on en réintroduit un
+*   Code : `biduleur/templates/agenda_table.html`, `biduleur/agenda_table.py`
+
+---
+
 # Bidul v1.9.9 - Agenda web : liens dans « Coups de cœur et en bref »
 
 ## ✨ Nouveautés

@@ -37,6 +37,7 @@
 .bdl-badge-c{background:#e7f0ff;color:#1c4fb3}.bdl-badge-sv{background:#fff0e0;color:#a2540a}
 .bdl-prix{white-space:nowrap}
 .bdl tr[hidden]{display:none!important}
+.bdl tr.bdl-today td{background:#fff6dc!important}
 .bdl-vide{display:none;padding:2rem;text-align:center;color:var(--bdl-mute)}
 .bdl-brefs{margin-top:2rem;padding:1rem 1.2rem;background:var(--bdl-soft);border-radius:10px}
 .bdl-brefs h3{margin-top:0}.bdl-brefs ul{margin:0;padding-left:1.1rem}.bdl-brefs li{margin:.35rem 0}
@@ -101,9 +102,48 @@
       [].forEach.call(root.querySelectorAll('th'),function(h){h.removeAttribute('aria-sort')});
       th.setAttribute('aria-sort',dir===1?'ascending':'descending');
       var f=key[b.dataset.k];
-      rows.sort(function(a,c){var x=f(a),y=f(c);return x<y?-dir:x>y?dir:0}).forEach(function(r){tbody.appendChild(r)});
+      rows.sort(function(a,c){var x=f(a),y=f(c);return y>x?-dir:x>y?dir:0}).forEach(function(r){tbody.appendChild(r)});
     });
   });
   apply();
+  // ATTENTION : jamais de signe « inférieur à » dans ce script. WordPress y voit un début de balise
+  // et transforme les « && » qui suivent en « &#038;&#038; », ce qui casse tout le script.
+  // Bas (en px) de l'en-tête fixe du thème, y compris un menu qui déborde de sa boîte.
+  function headerBottom(){
+    var y=3, bottom=0;
+    for(var k=3;k>0&&document.elementsFromPoint;k--){
+      var found=null, stack=document.elementsFromPoint(innerWidth/2,y);
+      for(var i=0;stack.length>i&&!found;i++){
+        if(root.contains(stack[i])||stack[i].contains(root)) continue;
+        for(var h=stack[i];h&&h!==document.body&&!found;h=h.parentElement){
+          var p=getComputedStyle(h).position; if(p==='fixed'||p==='sticky') found=h;
+        }
+      }
+      if(!found) break;
+      var b=found.getBoundingClientRect().bottom;
+      [].forEach.call(found.querySelectorAll('*'),function(c){var cr=c.getBoundingClientRect(); if(cr.height>0&&cr.bottom>b&&innerHeight/2>cr.bottom)b=cr.bottom});
+      bottom=b; y=b+2;
+    }
+    return bottom;
+  }
+  // À l'ouverture : défile jusqu'au premier événement d'aujourd'hui (ou du prochain jour avec
+  // événements), juste sous l'en-tête du thème, et le met en évidence.
+  // Rien ne bouge si le mois est passé ou pas encore commencé.
+  var now=new Date(), pad=function(x){return (10>x?'0':'')+x},
+      today=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate());
+  var first=rows.filter(function(r){return r.dataset.date>=today})[0];
+  if(first&&first!==rows[0]){
+    rows.forEach(function(r){if(r.dataset.date===first.dataset.date)r.classList.add('bdl-today')});
+    var touched=false;
+    ['wheel','touchstart','keydown','pointerdown'].forEach(function(e){addEventListener(e,function(){touched=true},{passive:true,once:true})});
+    var align=function(){
+      if(touched) return;
+      var d=first.getBoundingClientRect().top-(headerBottom()+8);
+      if(Math.abs(d)>2) scrollBy(0,d);
+    };
+    // plusieurs passes : l'en-tête du thème ne devient fixe qu'une fois la page défilée
+    var go=function(){align(); setTimeout(align,350); setTimeout(align,1000)};
+    document.readyState==='complete'?go():addEventListener('load',go);
+  }
 })();
 </script>
