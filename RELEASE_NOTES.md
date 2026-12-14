@@ -1,3 +1,23 @@
+# Bidul v1.10.0 - Publication de l'agenda directement sur WordPress
+
+## ✨ Nouveautés
+
+### Le Truc : section « Publication WordPress (agenda HTML) »
+*   Le bouton « Publier sur WordPress » génère le fragment de l'agenda depuis le fichier d'entrée et
+    l'envoie sur la page choisie (API REST, identifiant + mot de passe d'application), sans copier-coller.
+    Le contenu est enveloppé dans un bloc « HTML personnalisé »
+*   Statut « Brouillon » par défaut (ou « Publié »), avec confirmation avant envoi
+*   Option : ne remplacer que le bloc situé entre `<!-- bdl-agenda:start -->` et `<!-- bdl-agenda:end -->`,
+    le reste de la page est conservé
+*   Identifiants stockés dans `publisher/wordpress_credentials.json`, ignoré par git
+*   Erreurs expliquées : identifiants refusés (401, Wordfence / Solid Security), droits insuffisants (403),
+    page introuvable, site injoignable, et contenu filtré (compte sans `unfiltered_html`, `<script>` supprimé)
+*   Prérequis côté WordPress : mots de passe d'application activés (Wordfence) et API REST ouverte
+    aux utilisateurs connectés (Solid Security)
+*   Code : `publisher/wordpress.py`, `leTruc/wordpress_panel.py`, tests dans `publisher/tests/`
+
+---
+
 # Bidul v1.9.10 - Agenda web : ouverture sur le jour courant
 
 ## ✨ Nouveautés

@@ -64,3 +64,6 @@ indexer/archives/
 indexer/corpus/*.csv
 indexer/corpus/*.json
 indexer/corpus/.~lock.*
+
+# Identifiants WordPress (mot de passe d application) : jamais dans le dépôt
+/publisher/wordpress_credentials.json

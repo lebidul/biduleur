@@ -7,6 +7,7 @@ from tkinter import ttk
 from tkinterdnd2 import DND_FILES
 from .callbacks import on_drop_input_file, on_drop_cover_file, _on_font_selected
 from .tooltips import Tooltip
+from .wordpress_panel import create_wordpress_section
 
 _FONT_OPTIONS_CACHE = None
 
@@ -68,6 +69,7 @@ def create_all(app):
     _create_poster_section(main_frame, app, ui_row)
     _create_stories_section(main_frame, app, ui_row)
     _create_output_section(main_frame, app, ui_row)
+    create_wordpress_section(main_frame, app, ui_row)
 
 
 def _create_input_section(parent, app, ui_row):
