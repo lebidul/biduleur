@@ -1,3 +1,15 @@
+# Bidul v1.9.10 - Agenda web : ouverture sur le jour courant
+
+## ✨ Nouveautés
+
+### Agenda web (tableau WordPress)
+*   À l'ouverture de la page, le filtre « Jour » est positionné sur la date du jour du visiteur
+    s'il y a des événements ce jour-là ; sinon (autre mois, jour sans événement) tout le mois
+    reste affiché. « Réinitialiser » ou « Tous les jours » affiche le mois complet
+*   Code : `biduleur/templates/agenda_table.html`
+
+---
+
 # Bidul v1.9.9 - Agenda web : liens dans « Coups de cœur et en bref »
 
 ## ✨ Nouveautés

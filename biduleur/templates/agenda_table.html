@@ -104,6 +104,10 @@
       rows.sort(function(a,c){var x=f(a),y=f(c);return x<y?-dir:x>y?dir:0}).forEach(function(r){tbody.appendChild(r)});
     });
   });
+  // À l'ouverture : filtre sur le jour courant s'il a des événements (sinon tout est affiché)
+  var now=new Date(), pad=function(x){return (x<10?'0':'')+x},
+      today=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate());
+  if([].some.call($('bdl-date').options,function(o){return o.value===today})) $('bdl-date').value=today;
   apply();
 })();
 </script>
