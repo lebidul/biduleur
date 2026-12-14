@@ -3,9 +3,9 @@
 ## ✨ Nouveautés
 
 ### Agenda web (tableau WordPress)
-*   À l'ouverture de la page, le filtre « Jour » est positionné sur la date du jour du visiteur
-    s'il y a des événements ce jour-là ; sinon (autre mois, jour sans événement) tout le mois
-    reste affiché. « Réinitialiser » ou « Tous les jours » affiche le mois complet
+*   À l'ouverture de la page, le tableau défile jusqu'au premier événement d'aujourd'hui (ou du
+    prochain jour avec événements) et surligne ce jour en jaune pâle ; tout le mois reste affiché
+    et filtrable. Si le mois est passé ou pas encore commencé, la page reste en haut
 *   Code : `biduleur/templates/agenda_table.html`
 
 ---

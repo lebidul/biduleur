@@ -37,6 +37,8 @@
 .bdl-badge-c{background:#e7f0ff;color:#1c4fb3}.bdl-badge-sv{background:#fff0e0;color:#a2540a}
 .bdl-prix{white-space:nowrap}
 .bdl tr[hidden]{display:none!important}
+.bdl tr.bdl-today td{background:#fff6dc!important}
+.bdl tr{scroll-margin-top:1rem}
 .bdl-vide{display:none;padding:2rem;text-align:center;color:var(--bdl-mute)}
 .bdl-brefs{margin-top:2rem;padding:1rem 1.2rem;background:var(--bdl-soft);border-radius:10px}
 .bdl-brefs h3{margin-top:0}.bdl-brefs ul{margin:0;padding-left:1.1rem}.bdl-brefs li{margin:.35rem 0}
@@ -104,10 +106,16 @@
       rows.sort(function(a,c){var x=f(a),y=f(c);return x<y?-dir:x>y?dir:0}).forEach(function(r){tbody.appendChild(r)});
     });
   });
-  // À l'ouverture : filtre sur le jour courant s'il a des événements (sinon tout est affiché)
+  apply();
+  // À l'ouverture : fait défiler jusqu'au premier événement d'aujourd'hui (ou du prochain jour
+  // avec événements) et le met en évidence. Rien ne bouge si le mois est passé ou pas encore commencé.
   var now=new Date(), pad=function(x){return (x<10?'0':'')+x},
       today=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate());
-  if([].some.call($('bdl-date').options,function(o){return o.value===today})) $('bdl-date').value=today;
-  apply();
+  var first=rows.filter(function(r){return r.dataset.date>=today})[0];
+  if(first&&first!==rows[0]){
+    rows.forEach(function(r){if(r.dataset.date===first.dataset.date)r.classList.add('bdl-today')});
+    var go=function(){first.scrollIntoView({block:'start'})};
+    document.readyState==='complete'?go():window.addEventListener('load',go);
+  }
 })();
 </script>
