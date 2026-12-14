@@ -1,4 +1,4 @@
-# Bidul v1.9.10 - Agenda web : ouverture sur le jour courant
+# Bidul v1.9.10 - Agenda web : ouverture sur le jour courant, filtres toujours visibles
 
 ## ✨ Nouveautés
 
@@ -6,6 +6,12 @@
 *   À l'ouverture de la page, le tableau défile jusqu'au premier événement d'aujourd'hui (ou du
     prochain jour avec événements) et surligne ce jour en jaune pâle ; tout le mois reste affiché
     et filtrable. Si le mois est passé ou pas encore commencé, la page reste en haut
+*   Le défilement tient compte de l'en-tête fixe du thème (même quand son menu passe sur 2 lignes)
+    et de la barre de filtres : la première ligne du jour n'est plus masquée
+*   Barre de filtres toujours visible pendant le défilement, collée sous l'en-tête du thème
+    (positionnement en JS : le conteneur `overflow:hidden` du thème neutralise `position:sticky`)
+*   Quand la colonne est étroite (mobile, colonne de thème étroite) : la barre se réduit à la
+    recherche + un bouton « Filtres (n) » qui déplie ville / type / jour / gratuit
 *   Code : `biduleur/templates/agenda_table.html`
 
 ---
