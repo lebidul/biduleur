@@ -210,6 +210,7 @@ function bind(root) {
     if (k in S.values) { if (isBool) el.checked = !!S.values[k]; else el.value = S.values[k] ?? ''; }
     el.addEventListener(isBool || el.tagName === 'SELECT' ? 'change' : 'input', () => {
       S.values[k] = isBool ? el.checked : el.value;
+      if (OUT_KEYS.has(k)) outEdited.add(k);
       el.classList.remove('invalid');
       onValueChanged(k);
     });
@@ -223,7 +224,22 @@ function setValue(k, v) {          // modifie une valeur et met à jour les él�
   onValueChanged(k);
 }
 let thumbTimer = null, thumbSeq = 0;
-let pathsAuto = true;               // les sorties suivent le fichier d'entrée tant que l'utilisateur n'y touche pas
+const OUT_KEYS = new Set(['out_pdf', 'out_html', 'out_agenda_html', 'out_svg_dir', 'stories_output_dir']);
+const outEdited = new Set();        // sorties modifiées à la main : elles ne suivent plus le fichier d'entrée
+let outDirOverride = '';            // dossier choisi via « Changer » : gardé quand le fichier d'entrée change
+const dirOf = p => p.replace(/[\\/][^\\/]*$/, '');
+const sepOf = p => p.includes('\\') ? '\\' : '/';
+function applyDerivedPaths(d) {     // les noms suivent le fichier d'entrée, sauf les champs édités à la main
+  for (const [k, v] of Object.entries(d)) {
+    if (outEdited.has(k)) continue;
+    let val = v;
+    if (outDirOverride) {
+      const leaf = v.split(/[\\/]/).pop();
+      val = outDirOverride + sepOf(outDirOverride) + leaf;
+    }
+    setValue(k, val);
+  }
+}
 function onValueChanged(k) {
   if (k === 'summer_mode') document.getElementById('summer-extra').classList.toggle('hidden', !S.values.summer_mode);
   if (typeof refreshVisibility === 'function') refreshVisibility();
@@ -251,10 +267,10 @@ async function setInput(zone, path) {
     st.textContent = r.ok ? `✔ ${name} — ${r.message}` : `✖ ${r.message}`;
     st.className = r.ok ? 'ok' : 'err';
     if (zone === 'drop') { await autoIssue(path); if (seq !== inputSeq[zone]) return; }
-    if (zone === 'drop' && r.ok && pathsAuto) {
+    if (zone === 'drop' && r.ok) {
       const d = await api().derive_paths(path);
       if (seq !== inputSeq[zone]) return;
-      for (const [k, v] of Object.entries(d)) setValue(k, v);
+      applyDerivedPaths(d);
     }
   } catch (e) {
     if (seq !== inputSeq[zone]) return;
@@ -312,15 +328,15 @@ async function pickCucaImage() {
 async function changeOutDir() {
   let d = await api().choose_dir();
   if (!d || !S.values.out_pdf) return;
-  d = d.replace(/[\\/]+$/, '');
-  const name = S.values.out_pdf.split(/[\\/]/).pop();
-  pathsAuto = false;
-  const sep = d.includes('\\') ? '\\' : '/';
-  setValue('out_pdf', d + sep + name);
-  setValue('out_html', d + sep + name.replace(/\.pdf$/i, '.html'));
-  setValue('out_agenda_html', d + sep + name.replace(/\.pdf$/i, '.agenda.html'));
-  setValue('out_svg_dir', d + sep + 'svgs');
-  setValue('stories_output_dir', d + sep + 'stories');
+  outDirOverride = d.replace(/[\\/]+$/, '');
+  const sep = sepOf(outDirOverride);
+  const leaf = k => (S.values[k] || '').split(/[\\/]/).pop();
+  setValue('out_pdf', outDirOverride + sep + leaf('out_pdf'));
+  setValue('out_html', outDirOverride + sep + leaf('out_html'));
+  setValue('out_agenda_html', outDirOverride + sep + leaf('out_agenda_html'));
+  setValue('out_svg_dir', outDirOverride + sep + 'svgs');
+  setValue('stories_output_dir', outDirOverride + sep + 'stories');
+  OUT_KEYS.forEach(k => outEdited.delete(k));
 }
 async function refreshCoverThumb() {
   const img = document.getElementById('cover-thumb');
@@ -570,8 +586,6 @@ function setTheme(t) {
 // ---- panneau avancé ----
 const SPECIAL_TABS = { abbr: 'Abréviations' };   // l'onglet WordPress est ajouté si buildWordpressPane existe
 let currentTab = null, expertMode = false;
-const OUT_KEYS = new Set(['out_pdf', 'out_html', 'out_agenda_html', 'out_svg_dir', 'stories_output_dir']);
-
 function renderField(f) {
   const wrap = document.createElement('div');
   wrap.className = 'row'; wrap.dataset.field = f.key;
@@ -603,7 +617,7 @@ function renderField(f) {
         if (f.type === 'dir') p = await api().choose_dir();
         else if (f.type === 'savefile') p = await api().choose_save((S.values[f.key] || '').split(/[\\/]/).pop());
         else p = await api().choose_file(/svg/i.test(f.key) ? 'svg' : (/image|png|cover/i.test(f.key) ? 'image' : 'any'));
-        if (p) { if (OUT_KEYS.has(f.key)) pathsAuto = false; setValue(f.key, p); }
+        if (p) { if (OUT_KEYS.has(f.key)) outEdited.add(f.key); setValue(f.key, p); }
       };
       wrap.appendChild(b);
     }
@@ -706,7 +720,7 @@ function applyValues(partial) {
     } else if (k === 'wordpress') {
       if (typeof applyWordpress === 'function') applyWordpress(v);
     } else if (k in S.defaults && k !== 'input_file' && k !== 'input_file_2') {
-      if (v && OUT_KEYS.has(k)) pathsAuto = false;
+      if (v && OUT_KEYS.has(k)) outEdited.add(k);
       setValue(k, v);
     }
   }
@@ -737,7 +751,7 @@ async function showGuide() {
 
 function resetDefaults() {
   if (!confirm('Rétablir tous les réglages d\'origine ?')) return;
-  pathsAuto = true;
+  outEdited.clear(); outDirOverride = '';
   const keep = { input_file: S.values.input_file, input_file_2: S.values.input_file_2, poster_title: S.values.poster_title };
   const abbr = {}; for (const [k, v] of Object.entries(S.abbreviations)) abbr[k] = v.enabled;
   const vals = { ...S.defaults, ...keep, abbreviations_enabled: abbr, wordpress: { ...WP_DEFAULTS, page_url: WP.page_url, anciens_url: WP.anciens_url } };
