@@ -155,6 +155,14 @@ class Api:
         from . import wordpress_ui
         return wordpress_ui.suggest_article_url(page_url, number, input_file)
 
+    def get_user_guide(self) -> str:
+        try:
+            from .guide import get_guide
+            return get_guide()
+        except Exception:
+            log.exception("Guide utilisateur indisponible")
+            return "Le guide utilisateur est indisponible."
+
     # ---- création ----
     def start_run(self, payload: dict) -> dict:
         if self._run.running:

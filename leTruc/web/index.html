@@ -190,6 +190,7 @@
 <div class="row" id="footer" style="max-width:900px;margin:0 auto;padding:8px 16px">
   <button onclick="doImport()">📂 Importer config</button>
   <button onclick="doExport()">💾 Exporter config</button>
+  <button onclick="showGuide()">❓ Comment ça marche ?</button>
 </div>
 <script>
 const S = { schema: [], defaults: {}, values: {}, fonts: [], abbreviations: {} };
@@ -676,6 +677,15 @@ async function doExport() {
   if (!r) return;
   alert(r.ok ? 'Configuration enregistrée :\n' + r.path : 'Export impossible : ' + r.error);
 }
+async function showGuide() {
+  const t = await api().get_user_guide();
+  const w = document.createElement('div');
+  w.style.cssText = 'position:fixed;inset:0;background:var(--bg);z-index:20;overflow:auto;padding:24px';
+  w.innerHTML = '<button onclick="this.parentNode.remove()">✕ Fermer</button><pre style="white-space:pre-wrap;font-family:inherit"></pre>';
+  w.querySelector('pre').textContent = t;
+  document.body.appendChild(w);
+}
+
 function resetDefaults() {
   if (!confirm('Rétablir tous les réglages d\'origine ?')) return;
   pathsAuto = true;

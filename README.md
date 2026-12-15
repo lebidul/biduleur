@@ -138,6 +138,8 @@ C'est la méthode recommandée pour la plupart des utilisateurs. Exécutez simpl
 python run_gui.py
 ```
 
+Prérequis Windows : runtime WebView2 (déjà présent sur Windows 11 ; sur Windows 10, installer « Evergreen WebView2 Runtime » de Microsoft).
+
 ### Utilisation en Ligne de Commande (CLI)
 
 Pour les utilisateurs avancés ou pour l'intégration dans des scripts, chaque module peut être utilisé indépendamment.

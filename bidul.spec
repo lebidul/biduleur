@@ -1,6 +1,8 @@
 # bidul.spec
 import os
+import sys
 import tkinterdnd2
+from PyInstaller.utils.hooks import collect_all
 from PyInstaller.building.build_main import Analysis, PYZ, EXE, COLLECT
 
 BASE_DIR = os.getcwd()
@@ -22,15 +24,25 @@ datas = [
     ('biduleur', 'biduleur'), # Copier le dossier biduleur
     ('biduleur/templates', 'biduleur/templates'),
     ('misenpageur', 'misenpageur'), # Copier le dossier misenpageur
-    ('leTruc/assets', 'leTruc/assets')
+    ('leTruc/assets', 'leTruc/assets'),
+    ('leTruc/web/index.html', 'leTruc/web'),
 ]
 
 # On n'a plus besoin de `hiddenimports` pour nos modules,
 # car ils seront trouvés directement comme des dossiers.
 # hiddenimports = ['svglib', 'lxml', 'lxml._elementpath', 'pandas', 'openpyxl', 'rectpack']
-hiddenimports = ['lxml', 'lxml._elementpath', 'pandas', 'openpyxl', 'rectpack']
+hiddenimports = ['lxml', 'lxml._elementpath', 'pandas', 'openpyxl', 'rectpack', 'leTruc.web.app']
 
 binaries = []
+
+if sys.platform == "win32":
+    # Backend pywebview Windows = EdgeChromium via pythonnet (paquets séparés
+    # non ramenés par collect_all) -> à déclarer, sinon ImportError au run.
+    hiddenimports += ["clr", "clr_loader", "webview.platforms.edgechromium"]
+# Collecter proprement le paquet webview (binaires / data cachés).
+for pkg in ("webview",):
+    d, b, h = collect_all(pkg)
+    datas += d; binaries += b; hiddenimports += h
 
 a = Analysis(
     [entry_script],
