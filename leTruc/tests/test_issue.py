@@ -11,7 +11,8 @@ def test_parse_filename():
 
 
 @pytest.mark.parametrize("y,m,n", [(2026, 1, 309), (2026, 3, 311), (2025, 12, 308), (2025, 10, 306),
-                                   (2026, 12, 319), (2024, 5, 291), (2024, 7, 293)])
+                                   (2026, 12, 319), (2024, 5, 291), (2024, 7, 293),
+                                   (2025, 7, 304), (2025, 8, 304), (2025, 9, 305)])
 def test_issue_number_references(y, m, n):
     assert issue.issue_number(y, m) == n
 

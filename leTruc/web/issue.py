@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 # Point de repère : d'après indexer/corpus/biduls.description.csv, le Bidul 309 est le fichier
-# 202601_tapage_biduleur_Janvier_2026 (306 = octobre 2025 ; 293 et 303 = « Juillet-août »).
+# 202601_tapage_biduleur_Janvier_2026 (306 = octobre 2025 ; juillet-août 2024 = 293 ; juillet-août 2025 = 304, confirmé par
+# l'équipe : la mention « Juillet-août » en face de 303 dans ce CSV est décalée d'un numéro).
 # Le Bidul d'été (juillet + août) ne porte QU'UN numéro : août partage celui de juillet.
 # Cette règle donne décembre 2026 = 319 (cohérent avec les tests de publisher).
 # Attention : indexer/cli.get_bidul_numero (280 = mai 2023, 12 numéros par an) ignore le Bidul d'été
