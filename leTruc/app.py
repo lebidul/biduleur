@@ -298,6 +298,10 @@ class Application(TkinterDnD.Tk):
 
         validated_args['stories_font_size_val'] = int(self.stories_font_size_var.get().strip())
 
+        # v1.10.0 : options WordPress mémorisées dans le config.json du mode debug (relu à l'import)
+        from .wordpress_panel import wordpress_to_dict
+        validated_args['wordpress_options'] = wordpress_to_dict(self)
+
         # v1.10.0 : publication WordPress (case cochée) : valider avant de lancer le traitement
         if self.wp_publish_var.get() or self.wp_article_var.get() or self.wp_anciens_var.get():
             from .wordpress_panel import collect_wordpress
@@ -406,6 +410,7 @@ class Application(TkinterDnD.Tk):
             summer_separator_style=self.summer_separator_style_var.get(),
             wordpress_publish=validated_args.get('wordpress_publish'),
             wordpress_issue=validated_args.get('wordpress_issue'),
+            wordpress_options=validated_args.get('wordpress_options'),
         )
 
     def _check_thread_for_results(self):

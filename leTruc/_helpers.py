@@ -262,6 +262,7 @@ def run_pipeline(
         inline_images_auto_scale: bool = False,
         wordpress_publish: dict | None = None,  # v1.10.0 : {'cfg': WordPressConfig, 'status': 'publish'|'draft'}
         wordpress_issue: dict | None = None,  # v1.10.0 : {'cfg', 'number', 'article': bool, 'anciens': dict|None}
+        wordpress_options: dict | None = None,  # v1.10.0 : état de l'UI WordPress, pour le config.json du debug
         date_grouping_enabled: bool = False,
         festival_in_date_header: bool = False,
         summer_mode: bool = False,
@@ -681,6 +682,8 @@ def run_pipeline(
                 config_data["_summer_mode"] = summer_mode
                 config_data["_input_file_2"] = input_file_2 or None
                 config_data["_summer_separator_style"] = summer_separator_style
+                if wordpress_options:
+                    config_data["_wordpress"] = wordpress_options
                 with open(config_path, 'w', encoding='utf-8') as f:
                     json.dump(config_data, f, indent=2, default=json_converter, ensure_ascii=False)
             except Exception as e:
