@@ -138,3 +138,32 @@ def test_start_run_echec_lisible(tmp_path, monkeypatch):
     assert api.start_run(p) == {"ok": True}
     assert done.wait(5)
     assert sent[-1] == ("onDone", (False, msg, [], msg, ""))
+
+
+def test_export_config_via_api(tmp_path, monkeypatch):
+    from leTruc.web import app as appmod
+    dest = tmp_path / "out.json"
+
+    class FakeWin:
+        def create_file_dialog(self, *a, **k):
+            return str(dest)
+
+    monkeypatch.setattr(appmod, "_window", lambda: FakeWin())
+    p = schema.build_defaults({})
+    p.update({"poster_title": "T"})
+    r = Api().export_config(p)
+    assert r == {"ok": True, "path": str(dest)} and dest.exists()
+
+
+def test_import_config_via_api(tmp_path, monkeypatch):
+    import json
+    from leTruc.web import app as appmod
+    src = tmp_path / "in.json"
+    src.write_text(json.dumps({"auteur_couv": "Zoé"}), encoding="utf-8")
+
+    class FakeWin:
+        def create_file_dialog(self, *a, **k):
+            return [str(src)]
+
+    monkeypatch.setattr(appmod, "_window", lambda: FakeWin())
+    assert Api().import_config() == {"values": {"auteur_couv": "Zoé"}}

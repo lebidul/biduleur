@@ -155,7 +155,19 @@
 </fieldset>
 <canvas id="rain" class="hidden" style="position:fixed;inset:0;pointer-events:none"></canvas>
 </main>
-<!-- panneau avancé : Tâche 8 -->
+<div id="advanced" class="hidden" style="position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--bg);
+     border-left:3px solid var(--accent);box-shadow:-4px 0 12px rgba(0,0,0,.3);overflow:auto;padding:16px;z-index:10">
+  <div class="row"><h2 style="margin:0;flex:1">Réglages avancés</h2>
+    <label><input type="checkbox" id="expert-mode"> Mode expert</label>
+    <button onclick="closeAdvanced()">✕ Fermer</button></div>
+  <div id="adv-tabs" class="row"></div>
+  <div id="adv-body"></div>
+  <div class="row"><button onclick="resetDefaults()">Rétablir les réglages d'origine</button></div>
+</div>
+<div class="row" id="footer" style="max-width:900px;margin:0 auto;padding:8px 16px">
+  <button onclick="doImport()">📂 Importer config</button>
+  <button onclick="doExport()">💾 Exporter config</button>
+</div>
 <script>
 const S = { schema: [], defaults: {}, values: {}, fonts: [], abbreviations: {} };
 const api = () => window.pywebview.api;
@@ -401,6 +413,180 @@ function rain() {
 function setTheme(t) {
   document.documentElement.dataset.theme = t;
   document.getElementById('theme-toggle').textContent = t === 'dark' ? '☀' : '🌙';
+}
+
+// ---- panneau avancé ----
+const SPECIAL_TABS = { abbr: 'Abréviations' };   // wordpress : ajouté en Tâche 9
+let currentTab = null, expertMode = false;
+
+function renderField(f) {
+  const wrap = document.createElement('div');
+  wrap.className = 'row'; wrap.dataset.field = f.key;
+  if (f.level === 'expert') wrap.dataset.level = 'expert';
+  const label = document.createElement('label'); label.textContent = f.label; label.style.minWidth = '210px';
+  let input;
+  if (f.type === 'bool') {
+    input = document.createElement('input'); input.type = 'checkbox';
+    wrap.appendChild(input); wrap.appendChild(label); label.style.minWidth = '0';
+  } else {
+    if (f.type === 'choice') {
+      input = document.createElement('select');
+      for (const c of f.choices) { const o = document.createElement('option'); o.value = c; o.textContent = c; input.appendChild(o); }
+    } else if (f.type === 'font') {
+      input = document.createElement('input'); input.type = 'text'; input.setAttribute('list', 'fonts-list');
+    } else if (f.type === 'color') {
+      input = document.createElement('input'); input.type = 'color';
+    } else if (f.type === 'text') {
+      input = document.createElement('textarea'); input.rows = 3;
+    } else {
+      input = document.createElement('input'); input.type = 'text';
+      if (['file', 'savefile', 'dir', 'str'].includes(f.type)) input.className = 'wide';
+    }
+    wrap.appendChild(label); wrap.appendChild(input);
+    if (['file', 'savefile', 'dir'].includes(f.type)) {
+      const b = document.createElement('button'); b.textContent = 'Choisir…';
+      b.onclick = async () => {
+        let p;
+        if (f.type === 'dir') p = await api().choose_dir();
+        else if (f.type === 'savefile') p = await api().choose_save((S.values[f.key] || '').split(/[\\/]/).pop());
+        else p = await api().choose_file(/svg/i.test(f.key) ? 'svg' : (/image|png|cover/i.test(f.key) ? 'image' : 'any'));
+        if (p) { if (f.key.startsWith('out_') || f.key.endsWith('_dir')) pathsAuto = false; setValue(f.key, p); }
+      };
+      wrap.appendChild(b);
+    }
+  }
+  input.dataset.key = f.key;
+  if (f.help) { wrap.title = f.help; }
+  return wrap;
+}
+
+function buildAdvanced() {
+  const dl = document.createElement('datalist'); dl.id = 'fonts-list';
+  S.fonts.forEach(n => { const o = document.createElement('option'); o.value = n; dl.appendChild(o); });
+  document.body.appendChild(dl);
+
+  const tabs = document.getElementById('adv-tabs'), body = document.getElementById('adv-body');
+  const groups = { ...S.groups, ...SPECIAL_TABS };
+  if (typeof buildWordpressPane === 'function') groups.wordpress = 'WordPress';
+  for (const [g, title] of Object.entries(groups)) {
+    const b = document.createElement('button'); b.textContent = title; b.dataset.tab = g;
+    b.onclick = () => showTab(g); tabs.appendChild(b);
+    const pane = document.createElement('div'); pane.dataset.pane = g; pane.className = 'hidden';
+    if (g === 'abbr') pane.appendChild(buildAbbreviations());
+    else if (g === 'wordpress') pane.appendChild(buildWordpressPane());
+    else S.schema.filter(f => f.group === g).forEach(f => pane.appendChild(renderField(f)));
+    body.appendChild(pane);
+  }
+  bind(body);
+  showTab(Object.keys(groups)[0]);
+}
+
+function showTab(g) {
+  currentTab = g;
+  document.querySelectorAll('#adv-body [data-pane]').forEach(p => p.classList.toggle('hidden', p.dataset.pane !== g));
+  document.querySelectorAll('#adv-tabs button').forEach(b => b.style.borderColor = b.dataset.tab === g ? 'var(--accent)' : '');
+}
+function openAdvancedFor(el) {
+  document.getElementById('advanced').classList.remove('hidden');
+  const pane = el.closest('[data-pane]'); if (pane) showTab(pane.dataset.pane);
+}
+function closeAdvanced() { document.getElementById('advanced').classList.add('hidden'); }
+
+function refreshVisibility() {
+  document.querySelectorAll('#adv-body [data-field]').forEach(w => {
+    const f = S.schema.find(x => x.key === w.dataset.field);
+    let show = true;
+    if (f.level === 'expert' && !expertMode) show = false;
+    if (f.visible_if && S.values[f.visible_if.key] !== f.visible_if.equals) show = false;
+    w.classList.toggle('hidden', !show);
+  });
+  // un onglet sans champ visible est masqué
+  document.querySelectorAll('#adv-tabs button').forEach(b => {
+    const pane = document.querySelector(`#adv-body [data-pane="${b.dataset.tab}"]`);
+    const fields = pane ? pane.querySelectorAll('[data-field]') : [];
+    const any = !fields.length || [...fields].some(w => !w.classList.contains('hidden'));
+    b.classList.toggle('hidden', !any);
+  });
+  if (currentTab) {
+    const cur = document.querySelector(`#adv-tabs button[data-tab="${currentTab}"]`);
+    if (cur && cur.classList.contains('hidden')) {
+      const first = document.querySelector('#adv-tabs button:not(.hidden)'); if (first) showTab(first.dataset.tab);
+    }
+  }
+}
+
+// ---- abréviations ----
+S.abbrState = {};
+function buildAbbreviations() {
+  const box = document.createElement('div');
+  const top = document.createElement('div'); top.className = 'row';
+  for (const [label, val] of [['Tout cocher', true], ['Tout décocher', false]]) {
+    const b = document.createElement('button'); b.textContent = label;
+    b.onclick = () => box.querySelectorAll('input[type=checkbox]').forEach(c => { c.checked = val; S.abbrState[c.dataset.abbr] = val; });
+    top.appendChild(b);
+  }
+  box.appendChild(top);
+  for (const [k, v] of Object.entries(S.abbreviations)) {
+    S.abbrState[k] = v.enabled;
+    const row = document.createElement('div'); row.className = 'row';
+    const c = document.createElement('input'); c.type = 'checkbox'; c.checked = v.enabled; c.dataset.abbr = k;
+    c.onchange = () => { S.abbrState[k] = c.checked; };
+    const l = document.createElement('label'); l.textContent = v.description;
+    row.appendChild(c); row.appendChild(l); box.appendChild(row);
+  }
+  return box;
+}
+function collectExtras() {
+  const extras = { abbreviations_enabled: { ...S.abbrState } };
+  if (typeof collectWordpress === 'function') extras.wordpress = collectWordpress();
+  return extras;
+}
+
+// ---- import / export / reset ----
+function applyValues(partial) {
+  if (partial.out_pdf) pathsAuto = false;
+  for (const [k, v] of Object.entries(partial)) {
+    if (k === 'abbreviations_enabled') {
+      for (const [a, on] of Object.entries(v)) {
+        S.abbrState[a] = on;
+        const c = document.querySelector(`input[data-abbr="${a}"]`); if (c) c.checked = on;
+      }
+    } else if (k === 'wordpress') {
+      if (typeof applyWordpress === 'function') applyWordpress(v);
+    } else if (k in S.defaults && k !== 'input_file' && k !== 'input_file_2') {
+      if (v && (k.startsWith('out_') || k.endsWith('_dir'))) pathsAuto = false;
+      setValue(k, v);
+    }
+  }
+  if (partial.input_file) setInput('drop', partial.input_file);
+  if (partial.input_file_2) setInput('drop2', partial.input_file_2);
+  refreshStep2(); refreshVisibility();
+}
+async function doImport() {
+  const r = await api().import_config();
+  if (!r) return;
+  if (r.error) { alert(r.error); return; }
+  applyValues(r.values);
+}
+async function doExport() {
+  const r = await api().export_config(payload());
+  if (!r) return;
+  alert(r.ok ? 'Configuration enregistrée :\n' + r.path : 'Export impossible : ' + r.error);
+}
+function resetDefaults() {
+  if (!confirm('Rétablir tous les réglages d\'origine ?')) return;
+  pathsAuto = true;
+  const keep = { input_file: S.values.input_file, input_file_2: S.values.input_file_2, poster_title: S.values.poster_title };
+  const abbr = {}; for (const [k, v] of Object.entries(S.abbreviations)) abbr[k] = v.enabled;
+  const vals = { ...S.defaults, ...keep, abbreviations_enabled: abbr };
+  if (keep.input_file) { vals.out_pdf = ''; }
+  applyValues(vals);
+}
+function initAdvanced() {
+  buildAdvanced();
+  document.getElementById('btn-advanced').onclick = () => document.getElementById('advanced').classList.toggle('hidden');
+  document.getElementById('expert-mode').onchange = e => { expertMode = e.target.checked; refreshVisibility(); };
+  refreshVisibility();
 }
 
 window.addEventListener('pywebviewready', async () => {

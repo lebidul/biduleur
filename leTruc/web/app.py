@@ -107,6 +107,34 @@ class Api:
         except Exception:
             return ""
 
+    # ---- config ----
+    def import_config(self) -> dict | None:
+        import webview
+        from . import configio
+        res = _window().create_file_dialog(webview.OPEN_DIALOG,
+                                           file_types=("Configuration (*.json;*.yml;*.yaml)",))
+        if not res:
+            return None
+        try:
+            return {"values": configio.import_config(res[0])}
+        except Exception as e:
+            log.exception("Import de config impossible")
+            return {"error": f"Impossible de lire ce fichier de configuration : {e}"}
+
+    def export_config(self, payload: dict) -> dict | None:
+        import webview
+        from . import configio
+        res = _window().create_file_dialog(webview.SAVE_DIALOG, save_filename="config.json")
+        if not res:
+            return None
+        dest = res if isinstance(res, str) else res[0]
+        try:
+            configio.export_config(payload, dest)
+            return {"ok": True, "path": dest}
+        except Exception as e:
+            log.exception("Export de config impossible")
+            return {"ok": False, "error": str(e)}
+
     # ---- création ----
     def start_run(self, payload: dict) -> dict:
         if self._run.running:

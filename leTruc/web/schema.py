@@ -1,5 +1,5 @@
 """Déclaration unique de tous les réglages de Le Truc (clé = paramètre de run_pipeline)."""
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from typing import Any
 
 
@@ -153,6 +153,40 @@ FIELDS: list[Field] = [
     Field("festival_in_date_header", "bool", "expert", "Expérimental : festival dans l'en-tête de date",
           default=False, level="expert", cfg=("festival_in_date_header",)),
 ]
+
+_HELP: dict[str, str] = {
+    "generate_cover": "Décochez pour créer le Bidul sans page de couverture (les champs couverture disparaissent de l'écran principal).",
+    "body_font_name": "Police utilisée pour le texte des événements.",
+    "chapeau_icon_enabled": "Remplace la mention « au chapeau » par une icône.",
+    "free_icon_enabled": "Remplace la mention « gratuit » par une icône 0€.",
+    "festival_subgroup_enabled": "Regroupe les événements d'un même festival sous un sous-titre.",
+    "poster_design": "Numéro du design de fond du poster.",
+    "background_alpha": "Opacité du voile blanc posé sur l'image de fond (0 = transparent, 1 = opaque).",
+    "page_margin_mm": "Marge autour de la page, en millimètres.",
+    "font_size_safety_factor": "Multiplie la taille de police calculée automatiquement (1 = aucune réduction).",
+    "date_separator_type": "Séparation visuelle entre deux dates : ligne, boîte colorée ou rien.",
+    "date_box_back_color": "Couleur de fond de la boîte autour des dates.",
+    "date_font_name": "Police des dates ; « (Identique au corps) » reprend celle du texte.",
+    "date_alignment": "Alignement des dates dans la colonne.",
+    "bidul_label_enabled": "Affiche une étiquette « Bidul » sur les événements concernés.",
+    "date_spacing": "Espace avant et après chaque date, en points.",
+    "cucaracha_text_font": "Police du texte de l'encart Cucaracha.",
+    "cucaracha_font_size": "Taille du texte du Cucaracha en mode fixe.",
+    "cucaracha_font_size_mode": "Fixe : taille ci-dessus. Auto : le texte est ajusté entre min et max.",
+    "split_pdf": "Crée un fichier PDF par page en plus du PDF complet.",
+    "out_pdf": "Chemin du PDF créé (déduit du fichier d'entrée tant que vous n'y touchez pas).",
+    "debug_mode": "Conserve des fichiers intermédiaires horodatés pour diagnostiquer un problème.",
+    "ours_layout": "Disposition des mentions légales (« ours »).",
+    "logos_layout": "Disposition des logos : fichier SVG ou colonnes.",
+    "logos_padding_mm": "Espace entre les logos, en millimètres.",
+    "inline_images_enabled": "Autorise les images dans le corps de l'agenda (GENRE = img dans Excel).",
+    "inline_images_scale": "Largeur des images en fraction de la largeur de section.",
+    "inline_images_margin": "Marge avant et après chaque image, en points.",
+    "inline_images_auto_scale": "Ajuste automatiquement la taille des images.",
+    "date_grouping_enabled": "Fonction expérimentale : regroupe des dates voisines.",
+    "festival_in_date_header": "Fonction expérimentale : affiche le festival dans l'en-tête de date.",
+}
+FIELDS = [replace(f, help=_HELP[f.key]) if f.key in _HELP and not f.help else f for f in FIELDS]
 
 FIELDS_BY_KEY: dict[str, Field] = {f.key: f for f in FIELDS}
 
