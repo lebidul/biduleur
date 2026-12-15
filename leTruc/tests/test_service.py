@@ -123,3 +123,14 @@ def test_run_manager_stop_leve_l_evenement():
     mgr.stop()
     assert done.wait(5) and seen["stopped"]
     assert mgr.running is False
+
+
+def test_wordpress_incoherent_signale_une_erreur(tmp_path):
+    _, errors = service.build_pipeline_kwargs(_payload(tmp_path, wordpress={
+        "publish": True, "page_url": "pas une url", "user": "", "password": ""}))
+    assert "wordpress" in errors
+
+
+def test_wordpress_decoche_n_ajoute_rien(tmp_path):
+    kwargs, errors = service.build_pipeline_kwargs(_payload(tmp_path, wordpress={"publish": False}))
+    assert errors == {} and "wordpress_publish" not in kwargs

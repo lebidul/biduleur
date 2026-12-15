@@ -135,6 +135,26 @@ class Api:
             log.exception("Export de config impossible")
             return {"ok": False, "error": str(e)}
 
+    # ---- WordPress ----
+    def get_wordpress_state(self) -> dict:
+        """Identifiants mémorisés (le mot de passe n'est jamais renvoyé à la page)."""
+        from publisher.wordpress_anciens import DEFAULT_ANCIENS_URL
+        state = {"user": "", "password_saved": False, "page_url": "", "anciens_url": DEFAULT_ANCIENS_URL}
+        try:
+            from publisher import wordpress as wp
+            cfg = wp.load_config()
+            state["user"] = cfg.username
+            state["password_saved"] = bool(cfg.app_password)
+            state["page_url"] = wp.page_edit_url(cfg.site_url, cfg.page_id or wp.DEFAULT_PAGE_ID)
+        except Exception:
+            log.warning("Lecture des identifiants WordPress impossible")
+        return state
+
+    def suggest_article_url(self, page_url: str, number: str, input_file: str) -> str:
+        """URL conventionnelle de l'article du mois."""
+        from . import wordpress_ui
+        return wordpress_ui.suggest_article_url(page_url, number, input_file)
+
     # ---- création ----
     def start_run(self, payload: dict) -> dict:
         if self._run.running:

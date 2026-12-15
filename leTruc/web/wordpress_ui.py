@@ -1,0 +1,70 @@
+# leTruc/web/wordpress_ui.py
+"""Validation des options WordPress de la page (équivalent de leTruc/wordpress_panel.collect_wordpress, sans Tk)."""
+import logging
+import os
+
+from publisher import wordpress as wp
+from publisher.wordpress_anciens import parse_page_ref
+
+log = logging.getLogger(__name__)
+
+
+def options_for_debug(w: dict) -> dict:
+    """Options sans identifiant ni mot de passe (pour le config.json de debug)."""
+    return {k: v for k, v in w.items() if k not in ("user", "password")}
+
+
+def collect(w: dict, cover_image: str) -> tuple[dict | None, dict | None]:
+    """Renvoie (agenda, numéro) ; None si non coché. Lève une exception avec un message lisible."""
+    if not (w.get("publish") or w.get("article") or w.get("anciens")):
+        return None, None
+    site_url, page_id = wp.parse_page_url(str(w.get("page_url", "")))
+    user = str(w.get("user", "")).strip()
+    password = str(w.get("password", "")).strip()
+    if not user or not password:  # champ laissé vide : on garde les identifiants mémorisés
+        saved = wp.load_config()
+        user = user or saved.username
+        password = password or saved.app_password
+    cfg = wp.WordPressConfig(site_url, user, password, page_id)
+    cfg.validate()
+    issue = None
+    if w.get("article") or w.get("anciens"):
+        number = str(w.get("number", "")).strip()
+        if not number.isdigit() or int(number) <= 0:
+            raise ValueError("Le numéro du Bidul doit être un nombre (ex. 319).")
+        if not cover_image or not os.path.isfile(cover_image):
+            raise ValueError("L'article / les anciens numéros nécessitent la photo de couverture.")
+        anciens = None
+        if w.get("anciens"):
+            parse_page_ref(str(w.get("anciens_url", "")))
+            anciens = {"url": str(w["anciens_url"]).strip(), "status": w.get("anciens_status", "draft")}
+        slug = None
+        if w.get("article"):
+            from publisher.wordpress_article import slug_from_url
+            slug = slug_from_url(str(w.get("article_url", ""))) or None
+        issue = {"cfg": cfg, "number": int(number), "article": bool(w.get("article")), "anciens": anciens,
+                 "slug": slug}
+    try:
+        wp.save_config(cfg)
+    except OSError as e:
+        log.warning("Identifiants WordPress non mémorisés : %s", e)
+    agenda = {"cfg": cfg, "status": w.get("status", "draft")} if w.get("publish") else None
+    return agenda, issue
+
+
+def suggest_article_url(page_url: str, number: str, input_file: str) -> str:
+    """URL conventionnelle de l'article (même règle que wordpress_panel._autofill_article_url) ; "" si impossible."""
+    number = str(number).strip()
+    if not (number.isdigit() and int(number) > 0):
+        return ""
+    try:
+        from biduleur.agenda_table import _year_month
+        from publisher.wordpress_article import article_url
+        try:
+            site_url = wp.parse_page_url(page_url)[0]
+        except Exception:
+            site_url = wp.load_config().site_url or wp.DEFAULT_SITE_URL
+        year, month = _year_month(str(input_file).strip())
+        return article_url(site_url or wp.DEFAULT_SITE_URL, year, month, int(number))
+    except Exception:
+        return ""

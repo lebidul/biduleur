@@ -84,6 +84,16 @@ def build_pipeline_kwargs(payload: dict) -> tuple[dict, dict[str, str]]:
     # date_font_name : la page envoie déjà "(Identique au corps)" ; run_pipeline l'attend tel quel
     if isinstance(payload.get("abbreviations_enabled"), dict):
         kwargs["abbreviations_enabled"] = {str(k): bool(v) for k, v in payload["abbreviations_enabled"].items()}
+
+    wpd = payload.get("wordpress")
+    if isinstance(wpd, dict) and (wpd.get("publish") or wpd.get("article") or wpd.get("anciens")):
+        from . import wordpress_ui
+        try:
+            kwargs["wordpress_publish"], kwargs["wordpress_issue"] = wordpress_ui.collect(
+                wpd, kwargs.get("cover_image", ""))
+            kwargs["wordpress_options"] = wordpress_ui.options_for_debug(wpd)
+        except Exception as e:  # ValueError, WordPressError (URL / identifiants invalides…)
+            errors["wordpress"] = str(e)
     return kwargs, errors
 
 

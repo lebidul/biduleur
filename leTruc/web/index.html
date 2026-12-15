@@ -133,7 +133,30 @@
     <span id="out-dir" class="hint grow"></span>
     <button onclick="changeOutDir()">Changer</button></div>
 
-  <div id="step2-blocks"><!-- Stories et WordPress : Tâche 9 --></div>
+  <div id="step2-blocks">
+  <details class="block" id="blk-stories">
+    <summary>📸 Stories Instagram <span class="tag" id="tag-stories"></span></summary>
+    <div class="row"><label><input type="checkbox" data-key="generate_stories"> Créer les images Stories</label></div>
+    <div class="row"><label>Police <input type="text" list="fonts-list" data-key="stories_font_name"></label>
+      <label>Taille <input type="text" size="4" data-key="stories_font_size"></label>
+      <label>Texte <input type="color" data-key="stories_font_color"></label></div>
+    <div class="row"><label><input type="radio" name="sbg" value="color"> Fond uni</label>
+      <label><input type="radio" name="sbg" value="image"> Image</label>
+      <input type="color" data-key="stories_bg_color">
+      <input type="text" class="wide" data-key="stories_bg_image" placeholder="Image de fond">
+      <button onclick="pickInto('stories_bg_image','image')">Choisir…</button></div>
+  </details>
+
+  <details class="block" id="blk-wp">
+    <summary>🌐 Publier sur WordPress <span class="tag" id="tag-wp">désactivé</span></summary>
+    <div class="row"><label><input type="checkbox" id="wp-publish"> Publier l'agenda</label>
+      <label><input type="checkbox" id="wp-article"> Brouillon de l'article du mois</label>
+      <label><input type="checkbox" id="wp-anciens"> Page des anciens numéros</label></div>
+    <div class="row hidden" id="wp-number-row"><label>N° du Bidul <input type="text" size="5" id="wp-number"></label></div>
+    <div class="row"><label>Statut <select id="wp-status"><option value="draft">Brouillon</option><option value="publish">Publié</option></select></label></div>
+    <div class="hint">Identifiants, URL de la page et de l'article : ⚙ Réglages avancés › WordPress. Le mot de passe n'est jamais exporté avec la config.</div>
+  </details>
+</div>
 </fieldset>
 <fieldset id="step3">
   <legend>③ Création</legend>
@@ -197,6 +220,8 @@ function onValueChanged(k) {
   if (k === 'summer_mode') document.getElementById('summer-extra').classList.toggle('hidden', !S.values.summer_mode);
   if (typeof refreshVisibility === 'function') refreshVisibility();
   if (typeof refreshStep2 === 'function') refreshStep2();
+  if (typeof refreshBlocks === 'function') refreshBlocks();
+  if (k === 'input_file' && typeof suggestArticleUrl === 'function') suggestArticleUrl();
   if (k === 'cover_image' && typeof refreshCoverThumb === 'function') {
     clearTimeout(thumbTimer); thumbTimer = setTimeout(refreshCoverThumb, 250);
   }
@@ -283,8 +308,86 @@ function initStep2() {
   }
   document.getElementById('cuca-image-path').addEventListener('input',
     e => setValue('cucaracha_value', e.target.value));
-  refreshStep2(); refreshCoverThumb();
+  refreshStep2(); refreshCoverThumb(); initBlocks();
 }
+// ---- blocs repliés : Stories et WordPress ----
+const WP_DEFAULTS = { publish: false, page_url: '', status: 'draft', article: false, number: '', article_url: '',
+                      anciens: false, anciens_url: '', anciens_status: 'draft' };
+const WP = { ...WP_DEFAULTS, user: '', password: '', _articleEdited: false };
+function refreshBlocks() {
+  const g = S.values;
+  const tagS = document.getElementById('tag-stories'); if (!tagS) return;
+  tagS.textContent = g.generate_stories
+    ? `activées · ${g.stories_bg_type === 'image' ? 'fond image' : 'fond ' + g.stories_bg_color} · ${g.stories_font_name} ${g.stories_font_size}` : 'désactivées';
+  document.querySelectorAll('input[name=sbg]').forEach(r => { r.checked = r.value === g.stories_bg_type; });
+  const parts = [WP.publish && 'agenda', WP.article && 'article', WP.anciens && 'anciens numéros'].filter(Boolean);
+  document.getElementById('tag-wp').textContent = parts.length ? parts.join(' + ') : 'désactivé';
+  document.getElementById('wp-number-row').classList.toggle('hidden', !(WP.article || WP.anciens));
+}
+function initBlocks() {
+  document.querySelectorAll('input[name=sbg]').forEach(r => {
+    r.onchange = () => setValue('stories_bg_type', r.value);
+  });
+  const map = { 'wp-publish': 'publish', 'wp-article': 'article', 'wp-anciens': 'anciens' };
+  for (const [id, k] of Object.entries(map)) {
+    const el = document.getElementById(id); el.checked = WP[k];
+    el.onchange = () => { WP[k] = el.checked; refreshBlocks(); suggestArticleUrl(); };
+  }
+  document.getElementById('wp-number').oninput = e => { WP.number = e.target.value; suggestArticleUrl(); };
+  document.getElementById('wp-status').onchange = e => { WP.status = e.target.value; WP.anciens_status = e.target.value; };
+  refreshBlocks();
+}
+function buildWordpressPane() {
+  const box = document.createElement('div');
+  const field = (label, id, key, type = 'text') => {
+    const r = document.createElement('div'); r.className = 'row';
+    r.innerHTML = `<label style="min-width:210px">${label}</label><input class="wide" type="${type}" id="${id}" autocomplete="off">`;
+    box.appendChild(r);
+    r.querySelector('input').oninput = e => {
+      WP[key] = e.target.value;
+      if (key === 'article_url') WP._articleEdited = !!e.target.value.trim();
+      if (key === 'page_url') suggestArticleUrl();
+    };
+  };
+  field('URL de la page de l\'agenda', 'wp-page-url', 'page_url');
+  field('Identifiant', 'wp-user', 'user');
+  field('Mot de passe d\'application', 'wp-password', 'password', 'password');
+  field('URL de l\'article du mois', 'wp-article-url', 'article_url');
+  field('URL des anciens numéros', 'wp-anciens-url', 'anciens_url');
+  const hint = document.createElement('div'); hint.className = 'hint';
+  hint.textContent = 'Mot de passe vide : celui déjà mémorisé est utilisé. Identifiants mémorisés en clair dans un fichier local ignoré par git, jamais exportés.';
+  box.appendChild(hint);
+  api().get_wordpress_state().then(st => {
+    document.getElementById('wp-user').value = WP.user = st.user || '';
+    if (!WP.page_url) document.getElementById('wp-page-url').value = WP.page_url = st.page_url || '';
+    if (!WP.anciens_url) document.getElementById('wp-anciens-url').value = WP.anciens_url = st.anciens_url || '';
+    if (st.password_saved) document.getElementById('wp-password').placeholder = '(mémorisé)';
+  }).catch(() => {});
+  return box;
+}
+async function suggestArticleUrl() {
+  if (!(WP.article && WP.number) || WP._articleEdited) return;
+  let u = '';
+  try { u = await api().suggest_article_url(WP.page_url, WP.number, S.values.input_file || ''); } catch (e) { return; }
+  if (WP._articleEdited) return;
+  WP.article_url = u;
+  const el = document.getElementById('wp-article-url'); if (el) el.value = u;
+}
+function collectWordpress() { const { _articleEdited, ...d } = WP; return d; }
+function applyWordpress(d) {
+  d = d || {};
+  for (const k of Object.keys(WP_DEFAULTS)) if (k in d && d[k] != null) WP[k] = d[k];
+  WP._articleEdited = !!d.article_url;
+  for (const [id, k] of [['wp-publish', 'publish'], ['wp-article', 'article'], ['wp-anciens', 'anciens']])
+    document.getElementById(id).checked = !!WP[k];
+  document.getElementById('wp-number').value = WP.number || '';
+  document.getElementById('wp-status').value = WP.status || 'draft';
+  for (const [id, k] of [['wp-page-url', 'page_url'], ['wp-article-url', 'article_url'], ['wp-anciens-url', 'anciens_url']]) {
+    const el = document.getElementById(id); if (el) el.value = WP[k] || '';
+  }
+  refreshBlocks(); suggestArticleUrl();
+}
+
 window.onFilesDropped = (zone, paths) => setInput(zone, paths[0]);
 
 function wireDrop(zoneId) {
@@ -416,7 +519,7 @@ function setTheme(t) {
 }
 
 // ---- panneau avancé ----
-const SPECIAL_TABS = { abbr: 'Abréviations' };   // wordpress : ajouté en Tâche 9
+const SPECIAL_TABS = { abbr: 'Abréviations' };   // l'onglet WordPress est ajouté si buildWordpressPane existe
 let currentTab = null, expertMode = false;
 const OUT_KEYS = new Set(['out_pdf', 'out_html', 'out_agenda_html', 'out_svg_dir', 'stories_output_dir']);
 
@@ -578,7 +681,7 @@ function resetDefaults() {
   pathsAuto = true;
   const keep = { input_file: S.values.input_file, input_file_2: S.values.input_file_2, poster_title: S.values.poster_title };
   const abbr = {}; for (const [k, v] of Object.entries(S.abbreviations)) abbr[k] = v.enabled;
-  const vals = { ...S.defaults, ...keep, abbreviations_enabled: abbr };
+  const vals = { ...S.defaults, ...keep, abbreviations_enabled: abbr, wordpress: { ...WP_DEFAULTS, page_url: WP.page_url, anciens_url: WP.anciens_url } };
   if (keep.input_file) { vals.out_pdf = ''; }
   applyValues(vals);
 }

@@ -167,3 +167,18 @@ def test_import_config_via_api(tmp_path, monkeypatch):
 
     monkeypatch.setattr(appmod, "_window", lambda: FakeWin())
     assert Api().import_config() == {"values": {"auteur_couv": "Zoé"}}
+
+
+def test_wordpress_state_sans_mot_de_passe(monkeypatch):
+    from publisher import wordpress as wp
+    monkeypatch.setattr(wp, "load_config", lambda *a, **k: wp.WordPressConfig(
+        "https://exemple.fr", "bob", "secret-pw", 7))
+    st = Api().get_wordpress_state()
+    assert st["user"] == "bob" and st["password_saved"] is True
+    assert "secret-pw" not in repr(st) and st["page_url"].endswith("post=7")
+
+
+def test_suggest_article_url_convention():
+    page = "https://exemple.fr/wp-admin/post.php?post=42&action=edit"
+    u = Api().suggest_article_url(page, "319", "202602_tapage_biduleur_Fevrier_2026.xlsx")
+    assert u.startswith("https://exemple.fr/") and "319" in u
