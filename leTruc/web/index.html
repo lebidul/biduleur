@@ -75,6 +75,12 @@
     <legend>① Votre fichier</legend>
     <div id="drop">Glissez le tableau du mois ici (Excel ou CSV) — ou cliquez pour le choisir</div>
     <div id="input-status" class="hint"></div>
+    <div class="row" id="issue-row">
+      <label>Année <input type="text" size="5" maxlength="4" data-key="issue_year" id="issue-year"></label>
+      <label>Mois <input type="text" size="3" maxlength="2" data-key="issue_month" id="issue-month"></label>
+      <label>N° du Bidul <input type="text" size="5" data-key="issue_number" id="issue-number"></label>
+      <span class="hint" id="issue-hint">Déduits du nom du fichier ; modifiables. En mode été : premier mois des deux.</span>
+    </div>
     <div class="hint">Pas de tableau ? Télécharger un modèle :
       <a href="#" onclick="api().download_template('csv'); return false;">modèle CSV</a> /
       <a href="#" onclick="api().download_template('xlsx'); return false;">modèle XLSX</a></div>
@@ -154,7 +160,6 @@
     <div class="row"><label><input type="checkbox" id="wp-publish"> Publier l'agenda</label>
       <label><input type="checkbox" id="wp-article"> Brouillon de l'article du mois</label>
       <label><input type="checkbox" id="wp-anciens"> Page des anciens numéros</label></div>
-    <div class="row hidden" id="wp-number-row"><label>N° du Bidul <input type="text" size="5" id="wp-number"></label></div>
     <div class="row"><label>Statut <select id="wp-status"><option value="draft">Brouillon</option><option value="publish">Publié</option></select></label></div>
     <div class="hint">Identifiants, URL de la page et de l'article : ⚙ Réglages avancés › WordPress. Le mot de passe n'est jamais exporté avec la config.</div>
   </details>
@@ -225,6 +230,8 @@ function onValueChanged(k) {
   if (typeof refreshStep2 === 'function') refreshStep2();
   if (typeof refreshBlocks === 'function') refreshBlocks();
   if (k === 'input_file' && typeof suggestArticleUrl === 'function') suggestArticleUrl();
+  if (k === 'summer_mode') autoTitle();
+  if (k.startsWith('issue_')) onIssueChanged(k);
   if (k === 'cover_image' && typeof refreshCoverThumb === 'function') {
     clearTimeout(thumbTimer); thumbTimer = setTimeout(refreshCoverThumb, 250);
   }
@@ -243,6 +250,7 @@ async function setInput(zone, path) {
     const name = path.split(/[\\/]/).pop();
     st.textContent = r.ok ? `✔ ${name} — ${r.message}` : `✖ ${r.message}`;
     st.className = r.ok ? 'ok' : 'err';
+    if (zone === 'drop') { await autoIssue(path); if (seq !== inputSeq[zone]) return; }
     if (zone === 'drop' && r.ok && pathsAuto) {
       const d = await api().derive_paths(path);
       if (seq !== inputSeq[zone]) return;
@@ -252,6 +260,45 @@ async function setInput(zone, path) {
     if (seq !== inputSeq[zone]) return;
     st.textContent = '✖ Vérification impossible'; st.className = 'err';
   }
+}
+
+// ---- année / mois / numéro du Bidul (déduits du nom du fichier, modifiables) ----
+const ISSUE_KEYS = ['issue_year', 'issue_month', 'issue_number'];
+const issueEdited = { issue_year: false, issue_month: false, issue_number: false };
+let settingAuto = false;            // vrai pendant un remplissage automatique (ne compte pas comme saisie)
+let titleEdited = false, lastAutoTitle = '';
+let keepEdits = false;              // import de config : garde le titre / l'URL importés au prochain changement de fichier
+function setAuto(k, v) { settingAuto = true; try { setValue(k, v); } finally { settingAuto = false; } }
+async function autoIssue(path) {
+  if (!keepEdits) { ISSUE_KEYS.forEach(k => issueEdited[k] = false); titleEdited = false; if (typeof WP !== 'undefined') WP._articleEdited = false; }
+  keepEdits = false;
+  let d;
+  try { d = await api().derive_issue(path, !!S.values.summer_mode); } catch (e) { return; }
+  setAuto('issue_year', d.year); setAuto('issue_month', d.month); setAuto('issue_number', d.number);
+  await autoTitle();
+}
+async function onIssueChanged(k) {
+  if (!settingAuto) {
+    issueEdited[k] = true;
+    if (!issueEdited.issue_number && (k === 'issue_year' || k === 'issue_month')) {
+      let n = '';
+      try { n = await api().issue_number(S.values.issue_year, S.values.issue_month); } catch (e) {}
+      setAuto('issue_number', n);
+    }
+  }
+  if (k !== 'issue_number') autoTitle();
+  if (typeof suggestArticleUrl === 'function') suggestArticleUrl();
+}
+async function autoTitle() {
+  if (titleEdited) return;
+  let t = '';
+  try { t = await api().default_title(S.values.issue_year, S.values.issue_month, !!S.values.summer_mode); } catch (e) { return; }
+  if (titleEdited || !t) return;
+  lastAutoTitle = t; setAuto('poster_title', t);
+}
+function initIssue() {
+  const el = document.querySelector('[data-key="poster_title"]');
+  el.addEventListener('input', () => { titleEdited = el.value.trim() !== '' && el.value !== lastAutoTitle; });
 }
 
 async function pickInto(key, kind) {
@@ -325,7 +372,6 @@ function refreshBlocks() {
   document.querySelectorAll('input[name=sbg]').forEach(r => { r.checked = r.value === g.stories_bg_type; });
   const parts = [WP.publish && 'agenda', WP.article && 'article', WP.anciens && 'anciens numéros'].filter(Boolean);
   document.getElementById('tag-wp').textContent = parts.length ? parts.join(' + ') : 'désactivé';
-  document.getElementById('wp-number-row').classList.toggle('hidden', !(WP.article || WP.anciens));
 }
 function initBlocks() {
   document.querySelectorAll('input[name=sbg]').forEach(r => {
@@ -336,7 +382,6 @@ function initBlocks() {
     const el = document.getElementById(id); el.checked = WP[k];
     el.onchange = () => { WP[k] = el.checked; refreshBlocks(); suggestArticleUrl(); };
   }
-  document.getElementById('wp-number').oninput = e => { WP.number = e.target.value; suggestArticleUrl(); };
   document.getElementById('wp-status').onchange = e => { WP.status = e.target.value; WP.anciens_status = e.target.value; };
   refreshBlocks();
 }
@@ -369,21 +414,21 @@ function buildWordpressPane() {
   return box;
 }
 async function suggestArticleUrl() {
-  if (!(WP.article && WP.number) || WP._articleEdited) return;
+  const g = S.values;
+  if (!(WP.article && g.issue_number) || WP._articleEdited) return;
   let u = '';
-  try { u = await api().suggest_article_url(WP.page_url, WP.number, S.values.input_file || ''); } catch (e) { return; }
+  try { u = await api().suggest_article_url(WP.page_url, g.issue_number, g.input_file || '', g.issue_year || null, g.issue_month || null); } catch (e) { return; }
   if (WP._articleEdited) return;
   WP.article_url = u;
   const el = document.getElementById('wp-article-url'); if (el) el.value = u;
 }
-function collectWordpress() { const { _articleEdited, ...d } = WP; return d; }
+function collectWordpress() { const { _articleEdited, ...d } = WP; d.number = String(S.values.issue_number || '').trim(); return d; }
 function applyWordpress(d) {
   d = d || {};
-  for (const k of Object.keys(WP_DEFAULTS)) if (k in d && d[k] != null) WP[k] = d[k];
+  for (const k of Object.keys(WP_DEFAULTS)) if (k !== 'number' && k in d && d[k] != null) WP[k] = d[k];
   WP._articleEdited = !!d.article_url;
   for (const [id, k] of [['wp-publish', 'publish'], ['wp-article', 'article'], ['wp-anciens', 'anciens']])
     document.getElementById(id).checked = !!WP[k];
-  document.getElementById('wp-number').value = WP.number || '';
   document.getElementById('wp-status').value = WP.status || 'draft';
   for (const [id, k] of [['wp-page-url', 'page_url'], ['wp-article-url', 'article_url'], ['wp-anciens-url', 'anciens_url']]) {
     const el = document.getElementById(id); if (el) el.value = WP[k] || '';
@@ -456,7 +501,8 @@ function showErrors(errors) {
     first.scrollIntoView({ block: 'center' }); first.focus();
   }
 }
-function labelOf(k) { const f = S.schema.find(x => x.key === k); return f ? (f.label || k) : k; }
+const ISSUE_LABELS = { issue_year: 'Année', issue_month: 'Mois', issue_number: 'N° du Bidul' };
+function labelOf(k) { if (k in ISSUE_LABELS) return ISSUE_LABELS[k]; const f = S.schema.find(x => x.key === k); return f ? (f.label || k) : k; }
 
 window.onProgress = (step, total, text) => {
   const bar = document.getElementById('bar');
@@ -664,7 +710,8 @@ function applyValues(partial) {
       setValue(k, v);
     }
   }
-  if (partial.input_file) setInput('drop', partial.input_file);
+  if (partial.poster_title) titleEdited = true;
+  if (partial.input_file) { keepEdits = true; setInput('drop', partial.input_file); }
   if (partial.input_file_2) setInput('drop2', partial.input_file_2);
   refreshStep2(); refreshVisibility();
 }
@@ -717,6 +764,7 @@ window.addEventListener('pywebviewready', async () => {
   wireDrop('drop'); wireDrop('drop2');
   bind(document);
   onValueChanged('summer_mode');
+  initIssue();
   if (typeof initStep2 === 'function') initStep2();
   if (typeof initAdvanced === 'function') initAdvanced();
 });

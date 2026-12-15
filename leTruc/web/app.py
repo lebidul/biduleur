@@ -161,10 +161,26 @@ class Api:
             log.warning("Lecture des identifiants WordPress impossible")
         return state
 
-    def suggest_article_url(self, page_url: str, number: str, input_file: str) -> str:
-        """URL conventionnelle de l'article du mois."""
+    def derive_issue(self, input_file: str, summer_mode: bool = False) -> dict:
+        """Année, mois et numéro du Bidul déduits du nom du fichier d'entrée."""
+        from . import issue
+        return issue.derive_issue(input_file, bool(summer_mode))
+
+    def issue_number(self, year, month) -> str:
+        """Numéro du Bidul pour (année, mois) saisis ; "" si invalides."""
+        from . import issue
+        ymn, errs = issue.parse_values(year, month, "")
+        return str(issue.issue_number(ymn[0], ymn[1])) if ymn and ymn[0] and ymn[1] else ""
+
+    def default_title(self, year, month, summer_mode: bool = False) -> str:
+        """Titre par défaut du poster (« Le Bidul décembre 2026 »)."""
+        from . import issue
+        return issue.default_title(year, month, bool(summer_mode))
+
+    def suggest_article_url(self, page_url: str, number: str, input_file: str = "", year=None, month=None) -> str:
+        """URL conventionnelle de l'article du mois (année / mois de l'écran ① si fournis)."""
         from . import wordpress_ui
-        return wordpress_ui.suggest_article_url(page_url, number, input_file)
+        return wordpress_ui.suggest_article_url(page_url, number, input_file, year, month)
 
     def get_user_guide(self) -> str:
         try:

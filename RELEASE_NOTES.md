@@ -5,6 +5,10 @@
 *   Liens « modèle CSV / XLSX » dans l'écran ① pour télécharger les modèles de tableau.
 *   Prérequis Windows : runtime WebView2 (présent sur Windows 11 ; à installer sur Windows 10).
 
+## 🗓 Année, mois et numéro du Bidul (écran ①)
+*   Trois champs déduits du nom du fichier (AAAAMM_…), modifiables ; une saisie manuelle n'est pas écrasée avant le changement de fichier. Le numéro tient compte du Bidul d'été (juillet + août = un seul numéro ; repère : janvier 2026 = n° 309).
+*   Ils alimentent le titre par défaut du poster (« Le Bidul décembre 2026 »), l'URL de l'article WordPress et le numéro WordPress (le champ du bloc WordPress disparaît). Non enregistrés dans la config exportée.
+
 ## 🧹 Retrait de Tkinter
 *   Suppression de l'ancienne interface Tkinter (`leTruc/app.py`, `widgets.py`, `callbacks.py`, `tooltips.py`, `victory.py`, `wordpress_panel.py`, `menu.py`, `main.py`) et de la dépendance `tkinterdnd2`.
 *   `leTruc/_helpers.py` n'importe plus `tkinter`.

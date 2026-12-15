@@ -100,7 +100,7 @@ def export_config(payload: dict, dest_path: str) -> None:
         json.dump(data, fh, indent=2, ensure_ascii=False, default=str)
 
 
-_WP_SAFE_KEYS = ("publish", "page_url", "status", "article", "number", "article_url",
+_WP_SAFE_KEYS = ("publish", "page_url", "status", "article", "article_url",
                  "anciens", "anciens_url", "anciens_status")
 
 

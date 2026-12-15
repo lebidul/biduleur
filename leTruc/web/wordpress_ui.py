@@ -59,7 +59,7 @@ def collect(w: dict, cover_image: str, save: bool = True) -> tuple[dict | None, 
     return agenda, issue
 
 
-def suggest_article_url(page_url: str, number: str, input_file: str) -> str:
+def suggest_article_url(page_url: str, number: str, input_file: str = "", year=None, month=None) -> str:
     """URL conventionnelle de l'article (même règle que wordpress_panel._autofill_article_url) ; "" si impossible."""
     number = str(number).strip()
     if not (number.isdigit() and int(number) > 0):
@@ -71,7 +71,10 @@ def suggest_article_url(page_url: str, number: str, input_file: str) -> str:
             site_url = wp.parse_page_url(page_url)[0]
         except Exception:
             site_url = wp.load_config().site_url or wp.DEFAULT_SITE_URL
-        year, month = _year_month(str(input_file).strip())
+        if year and month:  # champs Année / Mois de l'écran ①
+            year, month = int(year), int(month)
+        else:
+            year, month = _year_month(str(input_file).strip())
         return article_url(site_url or wp.DEFAULT_SITE_URL, year, month, int(number))
     except Exception:
         return ""

@@ -106,7 +106,15 @@ def build_pipeline_kwargs(payload: dict) -> tuple[dict, dict[str, str]]:
     if isinstance(payload.get("abbreviations_enabled"), dict):
         kwargs["abbreviations_enabled"] = {str(k): bool(v) for k, v in payload["abbreviations_enabled"].items()}
 
+    # année / mois / numéro du Bidul (écran ①) : validés ici, non persistés
+    from . import issue
+    ymn, issue_errors = issue.parse_values(payload.get("issue_year"), payload.get("issue_month"),
+                                           payload.get("issue_number"))
+    errors.update(issue_errors)
+
     wpd = payload.get("wordpress")
+    if isinstance(wpd, dict) and "issue_number" in payload:
+        wpd = dict(wpd, number=str(ymn[2]) if ymn and ymn[2] else "")  # le numéro du bloc WordPress est celui de l'écran ①
     if isinstance(wpd, dict) and (wpd.get("publish") or wpd.get("article") or wpd.get("anciens")):
         from . import wordpress_ui
         try:
@@ -114,7 +122,10 @@ def build_pipeline_kwargs(payload: dict) -> tuple[dict, dict[str, str]]:
                 wpd, kwargs.get("cover_image", ""), save=False)
             kwargs["wordpress_options"] = wordpress_ui.options_for_debug(wpd)
         except Exception as e:  # ValueError, WordPressError (URL / identifiants invalides…)
-            errors["wordpress"] = str(e)
+            if (wpd.get("article") or wpd.get("anciens")) and "numéro du Bidul" in str(e):
+                errors["issue_number"] = str(e)
+            else:
+                errors["wordpress"] = str(e)
     return kwargs, errors
 
 
