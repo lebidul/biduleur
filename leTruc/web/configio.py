@@ -16,6 +16,7 @@ SAME_AS_BODY = "(Identique au corps)"
 _EXTRAS = {
     "_input_file": "input_file", "_input_file_2": "input_file_2",
     "_split_pdf": "split_pdf", "_print_pdf": "print_pdf", "_generate_html": "generate_html",
+    "_generate_agenda_html": "generate_agenda_html", "_svg_pdf": "svg_pdf",
     "_inline_images_enabled": "inline_images_enabled", "_inline_images_dir": "inline_images_dir",
     "_inline_images_scale": "inline_images_scale", "_inline_images_margin": "inline_images_margin",
     "_inline_images_auto_scale": "inline_images_auto_scale",
@@ -52,6 +53,18 @@ def _abs(p: str, config_dir: str) -> str:
         return cand
 
 
+def _cast(f: schema.Field, v):
+    """Convertit une valeur numérique saisie en texte vers le type du schéma (sinon inchangée)."""
+    try:
+        if f.type == "float":
+            return float(str(v).strip().replace(",", "."))
+        if f.type == "int":
+            return int(float(str(v).strip().replace(",", ".")))
+    except (TypeError, ValueError):
+        pass
+    return v
+
+
 def export_config(payload: dict, dest_path: str) -> None:
     from leTruc._helpers import _project_defaults
     from misenpageur.misenpageur.config import Config
@@ -59,7 +72,7 @@ def export_config(payload: dict, dest_path: str) -> None:
     data = asdict(Config.from_yaml(_project_defaults()["config"]))
     for f in schema.FIELDS:
         if f.cfg and f.key in payload:
-            _set(data, f.cfg, payload[f.key])
+            _set(data, f.cfg, _cast(f, payload[f.key]))
     # champs à traitement particulier
     sep = payload.get("date_separator_type", "ligne")
     data.setdefault("date_line", {})["enabled"] = sep == "ligne"
@@ -69,6 +82,7 @@ def export_config(payload: dict, dest_path: str) -> None:
         data["date_spaceBefore"] = data["date_spaceAfter"] = float(spacing)
     dfn = payload.get("date_font_name", SAME_AS_BODY)
     data["date_font_name"] = None if dfn == SAME_AS_BODY else dfn
+    data["generate_svg"] = bool(payload.get("print_pdf")) or bool(payload.get("svg_pdf"))
     data["skip_cover"] = not payload.get("generate_cover", True)
     data["input_file"] = payload.get("input_file", "")
     data["input_file_2"] = payload.get("input_file_2") or None
@@ -132,6 +146,11 @@ def import_config(path: str) -> dict:
             v = raw[extra]
             f = schema.FIELDS_BY_KEY.get(key)
             out[key] = _abs(v, config_dir) if (f and f.type in _PATH_TYPES and isinstance(v, str)) else v
+    # anciennes clés : « Fichiers HTML » créait les deux HTML ; generate_svg couvrait SVG normaux et impression
+    if "_generate_agenda_html" not in raw and raw.get("_generate_html") is not None:
+        out["generate_agenda_html"] = bool(raw["_generate_html"])
+    if "_svg_pdf" not in raw and raw.get("generate_svg") is not None:
+        out["svg_pdf"] = bool(raw["generate_svg"])
     if isinstance(raw.get("_abbreviations_enabled"), dict):
         out["abbreviations_enabled"] = raw["_abbreviations_enabled"]
     if isinstance(raw.get("_wordpress"), dict):

@@ -91,8 +91,14 @@ Boutons disponibles en mode debug :
 Le Bidul génère plusieurs fichiers :
 
   bidul.pdf          Le document PDF principal (poster multi-pages)
+  bidul.impression.pdf  PDF d'impression (case « Fichiers d'impression (pdf + .svg) »,
+                     cochée par défaut ; crée aussi les SVG d'impression)
   bidul/             Dossier contenant les fichiers SVG par page
   stories/           Images PNG pour Instagram Stories
+  bidul.agenda.html  Agenda HTML (case « Agenda HTML », décochée par défaut)
+
+Dans ⚙ Réglages avancés › Sorties : « Créer aussi les SVG du PDF normal » et
+« Créer aussi le fichier HTML intermédiaire » (tous deux décochés par défaut).
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
                               7. RACCOURCIS & ASTUCES

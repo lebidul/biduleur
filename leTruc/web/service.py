@@ -72,6 +72,10 @@ def build_pipeline_kwargs(payload: dict) -> tuple[dict, dict[str, str]]:
             kwargs[f.key] = _coerce(f, raw)
         except ValueError as e:
             errors[f.key] = str(e)
+    # cases de la page -> paramètres de run_pipeline
+    svg_pdf = bool(kwargs.pop("svg_pdf", False))
+    kwargs["generate_svg"] = bool(kwargs.get("print_pdf")) or svg_pdf  # les SVG d'impression suivent les fichiers d'impression
+    kwargs["svg_for_pdf"] = svg_pdf
     if errors and not kwargs.get("input_file"):
         kwargs.setdefault("input_file", "")
 
@@ -107,17 +111,28 @@ def build_pipeline_kwargs(payload: dict) -> tuple[dict, dict[str, str]]:
         from . import wordpress_ui
         try:
             kwargs["wordpress_publish"], kwargs["wordpress_issue"] = wordpress_ui.collect(
-                wpd, kwargs.get("cover_image", ""))
+                wpd, kwargs.get("cover_image", ""), save=False)
             kwargs["wordpress_options"] = wordpress_ui.options_for_debug(wpd)
         except Exception as e:  # ValueError, WordPressError (URL / identifiants invalides…)
             errors["wordpress"] = str(e)
     return kwargs, errors
 
 
+def remember_wordpress(kwargs: dict) -> None:
+    """Mémorise les identifiants WordPress, une fois la création réellement lancée."""
+    from . import wordpress_ui
+    for key in ("wordpress_publish", "wordpress_issue"):
+        item = kwargs.get(key)
+        if item and item.get("cfg") is not None:
+            wordpress_ui.remember(item["cfg"])
+            return
+
+
 def list_outputs(kwargs: dict) -> list[dict]:
     """Sorties réellement présentes sur le disque après une création."""
     candidates = [("PDF", "out_pdf", "file", None), ("SVG", "out_svg_dir", "dir", "generate_svg"),
                   ("Stories", "stories_output_dir", "dir", "generate_stories"),
+                  ("Agenda HTML", "out_agenda_html", "file", "generate_agenda_html"),
                   ("HTML", "out_html", "file", "generate_html")]
     out = []
     for label, key, kind, flag in candidates:

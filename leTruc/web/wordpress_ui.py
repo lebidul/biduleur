@@ -11,10 +11,19 @@ log = logging.getLogger(__name__)
 
 def options_for_debug(w: dict) -> dict:
     """Options sans identifiant ni mot de passe (pour le config.json de debug)."""
-    return {k: v for k, v in w.items() if k not in ("user", "password")}
+    from .configio import _wordpress_safe
+    return _wordpress_safe(w)
 
 
-def collect(w: dict, cover_image: str) -> tuple[dict | None, dict | None]:
+def remember(cfg) -> None:
+    """Mémorise les identifiants WordPress (échec non bloquant)."""
+    try:
+        wp.save_config(cfg)
+    except OSError as e:
+        log.warning("Identifiants WordPress non mémorisés : %s", e)
+
+
+def collect(w: dict, cover_image: str, save: bool = True) -> tuple[dict | None, dict | None]:
     """Renvoie (agenda, numéro) ; None si non coché. Lève une exception avec un message lisible."""
     if not (w.get("publish") or w.get("article") or w.get("anciens")):
         return None, None
@@ -44,10 +53,8 @@ def collect(w: dict, cover_image: str) -> tuple[dict | None, dict | None]:
             slug = slug_from_url(str(w.get("article_url", ""))) or None
         issue = {"cfg": cfg, "number": int(number), "article": bool(w.get("article")), "anciens": anciens,
                  "slug": slug}
-    try:
-        wp.save_config(cfg)
-    except OSError as e:
-        log.warning("Identifiants WordPress non mémorisés : %s", e)
+    if save:
+        remember(cfg)
     agenda = {"cfg": cfg, "status": w.get("status", "draft")} if w.get("publish") else None
     return agenda, issue
 

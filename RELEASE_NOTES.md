@@ -7,7 +7,15 @@
 
 ## 🧹 Retrait de Tkinter
 *   Suppression de l'ancienne interface Tkinter (`leTruc/app.py`, `widgets.py`, `callbacks.py`, `tooltips.py`, `victory.py`, `wordpress_panel.py`, `menu.py`, `main.py`) et de la dépendance `tkinterdnd2`.
-*   `leTruc/_helpers.py` n'importe plus `tkinter` ; `run_pipeline` est inchangé.
+*   `leTruc/_helpers.py` n'importe plus `tkinter`.
+
+## 🔧 Sorties et réglages (écran ②)
+*   « PDF d'impression » et « SVG éditables (Inkscape) » sont fusionnés en une case **« Fichiers d'impression (pdf + .svg) »**, cochée par défaut.
+*   « Fichiers HTML » devient **« Agenda HTML »** (décochée par défaut). Le HTML intermédiaire devient une case de ⚙ Réglages avancés › Sorties, ainsi que « Créer aussi les SVG du PDF normal » (décochée par défaut).
+*   « Auteur de la photo » devient « Auteur(e) de la couv ».
+*   `run_pipeline` : deux paramètres additifs, `generate_agenda_html` (None = suit `generate_html`) et `svg_for_pdf` (True par défaut) ; comportement inchangé pour les anciens appels.
+*   Les anciens `config.json` restent importables (`generate_svg` → SVG du PDF normal, `_generate_html` → agenda + HTML intermédiaire).
+*   Corrections : les SVG ours/logos par défaut ne sont plus vidés en mode debug, couleur de boîte de date alignée sur config.yml, disposition de logos « optimise », version affichée alignée, identifiants WordPress mémorisés seulement quand la création démarre.
 
 ---
 

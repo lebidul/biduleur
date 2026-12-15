@@ -103,7 +103,7 @@
       <button onclick="pickInto('cover_image','image')">Choisir…</button>
     </div>
     <div class="row">
-      <input type="text" data-key="auteur_couv" placeholder="Auteur de la photo">
+      <input type="text" data-key="auteur_couv" placeholder="Auteur(e) de la couv">
       <input type="text" class="wide" data-key="auteur_couv_url" placeholder="URL de l'auteur (https://…)">
     </div>
   </div>
@@ -129,9 +129,8 @@
   <div class="row"><strong>Fichiers à créer</strong></div>
   <div class="row">
     <label><input type="checkbox" checked disabled> PDF</label>
-    <label><input type="checkbox" data-key="print_pdf"> PDF d'impression</label>
-    <label><input type="checkbox" data-key="generate_svg"> SVG éditables (Inkscape)</label>
-    <label><input type="checkbox" data-key="generate_html"> Fichiers HTML</label></div>
+    <label><input type="checkbox" data-key="print_pdf"> Fichiers d'impression (pdf + .svg)</label>
+    <label><input type="checkbox" data-key="generate_agenda_html"> Agenda HTML</label></div>
   <div class="row"><span class="hint">Dossier de sortie :</span>
     <span id="out-dir" class="hint grow"></span>
     <button onclick="changeOutDir()">Changer</button></div>

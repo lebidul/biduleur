@@ -66,7 +66,9 @@ pyinstaller bidul.spec --clean --noconfirm
 | `leTruc/web/index.html` | Single-page UI (HTML/CSS/JS) |
 | `leTruc/web/schema.py` | Settings schema (fields, defaults, advanced panel) |
 | `leTruc/web/service.py` | Payload validation, paths, run manager, template copy |
-| `leTruc/web/configio.py` | Config JSON import/export |
+| `leTruc/web/configio.py` | Config JSON import/export (maps legacy keys: `generate_svg`, `_generate_html`) |
+
+Output checkboxes (main screen): `print_pdf` = "Fichiers d'impression (pdf + .svg)" (default on), `generate_agenda_html` = "Agenda HTML". Advanced › Sorties: `svg_pdf` (→ `svg_for_pdf`), `generate_html` (intermediate HTML). `generate_svg` is derived in `service.build_pipeline_kwargs`.
 | `leTruc/_helpers.py` | `run_pipeline` and config defaults (no GUI dependency) |
 | `cli.py` | Main CLI entry point |
 | `run_gui.py` | GUI launcher script |

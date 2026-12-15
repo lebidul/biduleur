@@ -95,3 +95,28 @@ def test_import_yaml(tmp_path):
     f.write_text("auteur_couv: Zoé\nposter:\n  title: Hello\n", encoding="utf-8")
     got = configio.import_config(str(f))
     assert got == {"auteur_couv": "Zoé", "poster_title": "Hello"}
+
+
+def test_import_ancien_config(tmp_path):
+    old = {"generate_svg": True, "_print_pdf": False, "_generate_html": True}
+    f = tmp_path / "old.json"
+    f.write_text(json.dumps(old), encoding="utf-8")
+    back = configio.import_config(str(f))
+    assert back["svg_pdf"] is True and back["print_pdf"] is False
+    assert back["generate_agenda_html"] is True and back["generate_html"] is True
+
+
+def test_export_cast_numerique(tmp_path):
+    dest = tmp_path / "c.json"
+    configio.export_config(_payload(page_margin_mm="2,5", stories_font_size="40"), str(dest))
+    raw = json.loads(dest.read_text(encoding="utf-8"))
+    assert raw["pdf_layout"]["page_margin_mm"] == 2.5 and raw["stories"]["agenda_font_size"] == 40
+
+
+def test_export_generate_svg_suit_les_cases(tmp_path):
+    dest = tmp_path / "c.json"
+    configio.export_config(_payload(print_pdf=False, svg_pdf=False), str(dest))
+    assert json.loads(dest.read_text(encoding="utf-8"))["generate_svg"] is False
+    configio.export_config(_payload(print_pdf=False, svg_pdf=True), str(dest))
+    back = configio.import_config(str(dest))
+    assert back["svg_pdf"] is True

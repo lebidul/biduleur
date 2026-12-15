@@ -16,7 +16,7 @@ def test_get_state(tmp_path, monkeypatch):
     st = Api().get_state()
     assert {"version", "schema", "groups", "defaults", "theme", "fonts", "abbreviations"} <= set(st)
     assert st["theme"] == "dark"
-    assert st["defaults"]["generate_svg"] is True
+    assert st["defaults"]["print_pdf"] is True
     assert isinstance(st["fonts"], list) and st["fonts"]
 
 

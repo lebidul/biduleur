@@ -141,3 +141,28 @@ def test_copy_template_produit_un_fichier(tmp_path):
         dest = tmp_path / f"m.{kind}"
         service.copy_template(kind, str(dest))
         assert dest.stat().st_size > 0
+
+
+def test_cases_impression_et_svg(tmp_path):
+    k, e = service.build_pipeline_kwargs(_payload(tmp_path, print_pdf=True, svg_pdf=False))
+    assert e == {} and k["generate_svg"] is True and k["svg_for_pdf"] is False and "svg_pdf" not in k
+    k, _ = service.build_pipeline_kwargs(_payload(tmp_path, print_pdf=False, svg_pdf=False))
+    assert k["generate_svg"] is False
+    k, _ = service.build_pipeline_kwargs(_payload(tmp_path, print_pdf=False, svg_pdf=True))
+    assert k["generate_svg"] is True and k["svg_for_pdf"] is True
+
+
+def test_kwargs_acceptes_par_run_pipeline(tmp_path):
+    import inspect
+
+    from leTruc._helpers import run_pipeline
+    k, _ = service.build_pipeline_kwargs(_payload(tmp_path))
+    assert set(k) - set(inspect.signature(run_pipeline).parameters) == set()
+
+
+def test_wordpress_non_memorise_si_erreur(tmp_path, monkeypatch):
+    from leTruc.web import wordpress_ui
+    saved = []
+    monkeypatch.setattr(wordpress_ui, "remember", lambda cfg: saved.append(cfg))
+    service.build_pipeline_kwargs(_payload(tmp_path, wordpress={"publish": True, "page_url": "https://x.fr/wp-admin/post.php?post=1&action=edit", "user": "u", "password": "p"}))
+    assert saved == []

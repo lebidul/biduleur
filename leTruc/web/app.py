@@ -14,7 +14,18 @@ from .inputcheck import check_input_file
 log = logging.getLogger(__name__)
 _WEB = Path(__file__).parent / "index.html"
 _INPUT_EXTS = {".xlsx", ".xls", ".csv"}
-_VERSION = "1.10.0"
+_FALLBACK_VERSION = "2.0.0"  # aligné sur l'en-tête de RELEASE_NOTES.md
+
+
+def _app_version() -> str:
+    try:  # leTruc/_version.py est généré par la CI de release
+        from leTruc._version import __version__
+        return str(__version__)
+    except Exception:
+        return _FALLBACK_VERSION
+
+
+_VERSION = _app_version()
 
 
 def _window():
@@ -170,6 +181,7 @@ class Api:
         kwargs, errors = service.build_pipeline_kwargs(payload)
         if errors:
             return {"ok": False, "errors": errors}
+        service.remember_wordpress(kwargs)
         self._last_kwargs = dict(kwargs)
         total = {"n": 0}
 
