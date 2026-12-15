@@ -10,8 +10,9 @@ from __future__ import annotations
 # et dérive donc d'un numéro après chaque été ; elle n'est pas reprise ici.
 REF_YEAR, REF_MONTH, REF_NUMBER = 2026, 1, 309
 
-MOIS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet",
-        "août", "septembre", "octobre", "novembre", "décembre")
+# Sans accents : la police du poster n'en a pas (et les slugs WordPress non plus).
+MOIS = ("janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet",
+        "aout", "septembre", "octobre", "novembre", "decembre")
 
 
 def _rank(year: int, month: int) -> int:
@@ -75,7 +76,7 @@ def parse_values(year, month, number) -> tuple[tuple[int, int, int] | None, dict
 
 
 def default_title(year, month, summer_mode: bool = False) -> str:
-    """Titre par défaut du poster, ex. « Le Bidul décembre 2026 » ; en été « Le Bidul juillet-août 2026 »."""
+    """Titre par défaut du poster, ex. « Le Bidul decembre 2026 » ; en été « Le Bidul juillet-aout 2026 »."""
     try:
         y, m = int(year), int(month)
     except (TypeError, ValueError):

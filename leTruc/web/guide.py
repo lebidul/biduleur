@@ -13,7 +13,7 @@ GUIDE = """
 1. Glissez-déposez votre fichier Excel (.xls/.xlsx) ou CSV dans la zone prévue
    Année, mois et numéro du Bidul se remplissent d'après le nom du fichier
    (AAAAMM_…) ; vous pouvez les corriger. Le titre du poster est proposé
-   (« Le Bidul décembre 2026 ») et reste modifiable ; ces valeurs servent aussi
+   (« Le Bidul decembre 2026 ») et reste modifiable ; ces valeurs servent aussi
    à l'article WordPress. En mode été, le mois est le premier des deux
    (juillet et août partagent un seul numéro).
 2. Vérifiez ou renseignez le titre du poster

@@ -173,7 +173,7 @@ class Api:
         return str(issue.issue_number(ymn[0], ymn[1])) if ymn and ymn[0] and ymn[1] else ""
 
     def default_title(self, year, month, summer_mode: bool = False) -> str:
-        """Titre par défaut du poster (« Le Bidul décembre 2026 »)."""
+        """Titre par défaut du poster (« Le Bidul decembre 2026 »)."""
         from . import issue
         return issue.default_title(year, month, bool(summer_mode))
 

@@ -36,9 +36,9 @@ def test_issue_number_api():
 
 
 def test_default_title():
-    assert issue.default_title(2026, 12) == "Le Bidul décembre 2026"
-    assert issue.default_title(2026, 7, True) == "Le Bidul juillet-août 2026"
-    assert issue.default_title(2026, 12, True) == "Le Bidul décembre 2026 - janvier 2027"
+    assert issue.default_title(2026, 12) == "Le Bidul decembre 2026"
+    assert issue.default_title(2026, 7, True) == "Le Bidul juillet-aout 2026"
+    assert issue.default_title(2026, 12, True) == "Le Bidul decembre 2026 - janvier 2027"
     assert issue.default_title("", "") == "" and issue.default_title(2026, 13) == ""
 
 
