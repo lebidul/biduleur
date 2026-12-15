@@ -26,8 +26,9 @@ from .textflow import (
     measure_fit_at_fs, draw_section_fixed_fs_with_prelude, draw_section_fixed_fs_with_tail,
     plan_pair_with_split, measure_poster_fit_at_fs, draw_poster_text_in_frames,
     _is_event, _is_image, _is_subfestival, _is_subevent, _mk_style_for_kind, _mk_text_for_kind,
-    configure_inline_images, configure_bidul_label
+    configure_inline_images, configure_bidul_label, measure_used_height
 )
+from .fontfit import find_best_font_size
 from .image_builder import generate_story_images
 from .utils import mm_to_pt
 
@@ -650,20 +651,20 @@ def draw_document(c, project_root: str, cfg: Config, layout: Layout, config_path
     else:
         # On exécute la recherche binaire uniquement en mode "auto"
         order_fs = ["S5", "S6", "S3", "S4"]
-        lo, hi = cfg.font_size_min, cfg.font_size_max
-        best_fs = lo
-        for _ in range(10):
-            mid = (lo + hi) / 2.0
-            style_mid = paragraph_style(cfg.font_name, mid, cfg.leading_ratio)
-            spacing_mid = SpacingPolicy(spacing_cfg, style_mid.leading)
-            _, tot = _simulate_allocation_at_fs(c, S, order_fs, paras, cfg.font_name, mid, cfg.leading_ratio,
-                                                cfg.inner_padding, spacing_mid, bullet_cfg, date_box, date_style,
+        def _fits_at(fs: float) -> bool:
+            style_fs = paragraph_style(cfg.font_name, fs, cfg.leading_ratio)
+            spacing_fs = SpacingPolicy(spacing_cfg, style_fs.leading)
+            _, tot = _simulate_allocation_at_fs(c, S, order_fs, paras, cfg.font_name, fs, cfg.leading_ratio,
+                                                cfg.inner_padding, spacing_fs, bullet_cfg, date_box, date_style,
                                                 split_min_gain_ratio=cfg.split_min_gain_ratio)
-            if tot >= len(paras):
-                best_fs, lo = mid, mid
-            else:
-                hi = mid
-            if abs(hi - lo) < 0.1: break
+            return tot >= len(paras)
+
+        best_fs = find_best_font_size(
+            _fits_at, cfg.font_size_min, cfg.font_size_max,
+            epsilon=getattr(cfg, 'font_fit_epsilon', 0.005),
+            scan_range=getattr(cfg, 'font_fit_scan_range', 0.4),
+            scan_step=getattr(cfg, 'font_fit_scan_step', 0.02),
+        )
         log.info(f"Taille de police optimale calculée : {best_fs:.2f} pt")
 
     spacing_policy = SpacingPolicy(spacing_cfg, paragraph_style(cfg.font_name, best_fs, cfg.leading_ratio).leading)
@@ -677,6 +678,21 @@ def draw_document(c, project_root: str, cfg: Config, layout: Layout, config_path
     )
     report["unused_paragraphs"] = len(rest_after_p1)
     report["font_size_main"] = best_fs
+
+    # Place restante (pt) en bas de chaque colonne des pages 1-2 (diagnostic du remplissage).
+    try:
+        _leading = paragraph_style(cfg.font_name, best_fs, cfg.leading_ratio).leading
+        _plan = {"S5": ([], s5_full, s5_tail), "S6": (s6_prelude, s6_full, []),
+                 "S3": ([], s3_full, s3_tail), "S4": (s4_prelude, s4_full, [])}
+        _slack = {}
+        for _n, (_pre, _full, _tail) in _plan.items():
+            _used = measure_used_height(S[_n], _pre, _full, _tail, cfg.font_name, best_fs, cfg.leading_ratio,
+                                        cfg.inner_padding, _n, spacing_policy, bullet_cfg, date_box, date_style)
+            _slack[_n] = max(0.0, (S[_n].h - 2 * cfg.inner_padding) - _used)
+        report["fit_slack_pt"] = _slack
+        report["fit_slack_lines"] = {k: v / _leading for k, v in _slack.items()}
+    except Exception as e:  # diagnostic seulement
+        log.debug(f"Calcul de la place restante impossible : {e}")
 
     def count_events(para_list: List[str]) -> int:
         return sum(1 for p in para_list if _is_event(p) and not _is_image(p))

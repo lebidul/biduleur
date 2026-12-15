@@ -1,0 +1,72 @@
+# -*- coding: utf-8 -*-
+"""Recherche de la plus grande taille de police pour laquelle tout le contenu tient.
+
+Le prédicat `fits(fs) -> bool` n'est pas strictement monotone (sauts de colonne,
+paragraphes qui changent de nombre de lignes, regroupement date + événement) :
+une bissection seule peut s'arrêter sur un "faux plafond" et laisser de la place
+en bas de la dernière colonne. On procède donc en deux temps :
+
+1. bissection jusqu'à `epsilon` (précision de la taille) ;
+2. balayage vers le haut sur `scan_range` pt par pas de `scan_step` pt, pour
+   récupérer une taille plus grande qui tient malgré la non-monotonie, puis
+   raffinement local par bissection.
+
+Le résultat est toujours une taille pour laquelle `fits` a retourné True
+(ou `lo` si aucune ne convient). Déterministe, sans état global.
+"""
+from __future__ import annotations
+
+from typing import Callable
+
+
+def find_best_font_size(
+        fits: Callable[[float], bool],
+        lo: float,
+        hi: float,
+        epsilon: float = 0.005,
+        scan_range: float = 0.4,
+        scan_step: float = 0.02,
+        max_iter: int = 40,
+) -> float:
+    cache: dict[float, bool] = {}
+
+    def ok(fs: float) -> bool:
+        key = round(fs, 4)
+        if key not in cache:
+            cache[key] = bool(fits(key))
+        return cache[key]
+
+    epsilon = max(1e-4, float(epsilon))
+    best = lo
+    a, b = lo, hi
+    for _ in range(max_iter):
+        mid = (a + b) / 2.0
+        if ok(mid):
+            best, a = mid, mid
+        else:
+            b = mid
+        if abs(b - a) < epsilon:
+            break
+
+    # Balayage vers le haut : une taille plus grande peut tenir malgré un échec intermédiaire.
+    if scan_range > 0 and scan_step > 0:
+        base = best
+        n_steps = int(round(scan_range / scan_step))
+        for k in range(1, n_steps + 1):
+            fs = base + k * scan_step
+            if fs > hi:
+                break
+            if fs > best and ok(fs):
+                best = fs
+        # Raffinement local au-dessus du meilleur point trouvé.
+        if best > base:
+            a, b = best, min(hi, best + scan_step)
+            for _ in range(max_iter):
+                if abs(b - a) < epsilon:
+                    break
+                mid = (a + b) / 2.0
+                if ok(mid):
+                    best, a = mid, mid
+                else:
+                    b = mid
+    return best

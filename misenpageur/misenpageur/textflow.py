@@ -995,6 +995,44 @@ def draw_section_fixed_fs_with_tail(
     c.restoreState()
 
 
+def measure_used_height(
+        section: Section, prelude_flows: List[Paragraph], paras_text: List[str],
+        tail_flows: List[Paragraph],
+        font_name: str, font_size: float, leading_ratio: float, inner_pad: float,
+        section_name: str, spacing_policy: SpacingPolicy,
+        bullet_cfg: BulletConfig, date_box: DateBoxConfig,
+        date_style: DateStyleConfig | None = None
+) -> float:
+    """Hauteur occupée (pt) dans `section` par prélude + paragraphes + queue (même calcul que le rendu)."""
+    w, h = max(1.0, section.w - 2 * inner_pad), max(1.0, section.h - 2 * inner_pad)
+    base = paragraph_style(font_name, font_size, leading_ratio)
+    used = 0.0
+    for pf in prelude_flows or []:
+        _w, ph = pf.wrap(w, h)
+        used += ph + spacing_policy.space_after("EVENT", ph)
+    first_non_event = False
+    for raw in paras_text or []:
+        kind = _classify_paragraph(raw)
+        if kind == "IMAGE":
+            image_path = _get_image_path(raw)
+            if image_path and os.path.exists(image_path):
+                dims = _compute_image_dimensions(image_path, w, h - used, _INLINE_IMAGE_MARGIN)
+                if dims is not None:
+                    used += dims[1] + 2 * _INLINE_IMAGE_MARGIN
+            continue
+        st = _mk_style_for_kind(base, kind, bullet_cfg, date_box, font_size, date_style)
+        txt, bullet = _mk_text_for_kind(raw, kind, bullet_cfg, font_size, date_style)
+        _w, ph = Paragraph(txt, st, bulletText=bullet).wrap(w, 1e6)
+        sb = spacing_policy.space_before(kind, section_name, first_non_event)
+        if section_name == "S5" and kind == "DATE" and not first_non_event:
+            first_non_event = True
+        used += sb + ph + spacing_policy.space_after(kind, ph)
+    for tf in tail_flows or []:
+        _w, ph = tf.wrap(w, h)
+        used += ph + spacing_policy.space_after("EVENT", ph)
+    return used
+
+
 def plan_pair_with_split(
         c: canvas.Canvas, secA: Section, secB: Section,
         nameA: str, nameB: str, paras_text: List[str],
