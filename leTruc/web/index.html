@@ -161,12 +161,15 @@ function setValue(k, v) {          // modifie une valeur et met à jour les él�
   });
   onValueChanged(k);
 }
+let thumbTimer = null, thumbSeq = 0;
 let pathsAuto = true;               // les sorties suivent le fichier d'entrée tant que l'utilisateur n'y touche pas
 function onValueChanged(k) {
   if (k === 'summer_mode') document.getElementById('summer-extra').classList.toggle('hidden', !S.values.summer_mode);
   if (typeof refreshVisibility === 'function') refreshVisibility();
   if (typeof refreshStep2 === 'function') refreshStep2();
-  if (k === 'cover_image' && typeof refreshCoverThumb === 'function') refreshCoverThumb();
+  if (k === 'cover_image' && typeof refreshCoverThumb === 'function') {
+    clearTimeout(thumbTimer); thumbTimer = setTimeout(refreshCoverThumb, 250);
+  }
 }
 
 const inputSeq = {};                // numéro de la dernière vérification par zone (ignore les réponses périmées)
@@ -199,11 +202,12 @@ async function pickInto(key, kind) {
 }
 async function pickCucaImage() {
   const p = await api().choose_file('image');
-  if (p) { document.getElementById('cuca-image-path').value = p; S.values.cucaracha_value = p; }
+  if (p) setValue('cucaracha_value', p);
 }
 async function changeOutDir() {
-  const d = await api().choose_dir();
+  let d = await api().choose_dir();
   if (!d || !S.values.out_pdf) return;
+  d = d.replace(/[\\/]+$/, '');
   const name = S.values.out_pdf.split(/[\\/]/).pop();
   pathsAuto = false;
   const sep = d.includes('\\') ? '\\' : '/';
@@ -216,12 +220,20 @@ async function changeOutDir() {
 async function refreshCoverThumb() {
   const img = document.getElementById('cover-thumb');
   const p = S.values.cover_image;
-  const url = p ? await api().get_image_preview(p, 160) : '';
+  const seq = ++thumbSeq;
+  let url = '';
+  try { url = p ? await api().get_image_preview(p, 160) : ''; } catch (e) { url = ''; }
+  if (seq !== thumbSeq) return;
   img.src = url; img.style.display = url ? '' : 'none';
 }
 function refreshStep2() {
   document.getElementById('cover-extra').classList.toggle('hidden', !S.values.generate_cover);
   const cuca = S.values.cucaracha_type;
+  document.querySelectorAll('input[name=cuca]').forEach(r => { r.checked = r.value === cuca; });
+  document.querySelectorAll('input[name=fsm]').forEach(r => { r.checked = r.value === S.values.font_size_mode; });
+  const cip = document.getElementById('cuca-image-path');
+  const want = cuca === 'image' ? (S.values.cucaracha_value || '') : '';
+  if (cip.value !== want) cip.value = want;
   document.getElementById('cuca-text').classList.toggle('hidden', cuca !== 'text');
   document.getElementById('cuca-image').classList.toggle('hidden', cuca !== 'image');
   const forced = S.values.font_size_mode === 'forced';
@@ -233,18 +245,14 @@ function refreshStep2() {
 function initStep2() {
   for (const [name, key] of [['cuca', 'cucaracha_type'], ['fsm', 'font_size_mode']]) {
     document.querySelectorAll(`input[name=${name}]`).forEach(r => {
-      r.checked = r.value === S.values[key];
       r.addEventListener('change', () => {
-        S.values[key] = r.value;
-        if (key === 'cucaracha_type') {
-          S.values.cucaracha_value = '';
-          document.querySelector('[data-key=cucaracha_value]').value = '';
-          document.getElementById('cuca-image-path').value = '';
-        }
-        refreshStep2();
+        if (key === 'cucaracha_type') setValue('cucaracha_value', '');
+        setValue(key, r.value);
       });
     });
   }
+  document.getElementById('cuca-image-path').addEventListener('input',
+    e => setValue('cucaracha_value', e.target.value));
   refreshStep2(); refreshCoverThumb();
 }
 window.onFilesDropped = (zone, paths) => setInput(zone, paths[0]);

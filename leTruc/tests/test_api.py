@@ -37,3 +37,14 @@ def test_get_image_preview(tmp_path):
     url = Api().get_image_preview(str(p), 100)
     assert url.startswith("data:image/png;base64,")
     assert Api().get_image_preview(str(tmp_path / "absent.png")) == ""
+
+
+def test_get_image_preview_shrinks(tmp_path):
+    import base64
+    import io
+    from PIL import Image
+    p = tmp_path / "b.png"
+    Image.new("RGB", (400, 300), "blue").save(p)
+    url = Api().get_image_preview(str(p), 100)
+    im = Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1])))
+    assert max(im.size) <= 100
