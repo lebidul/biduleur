@@ -1,0 +1,159 @@
+# leTruc/web/service.py
+"""Logique de l'interface web : validation du payload, chemins, lancement du pipeline (sans UI)."""
+import logging
+import os
+import queue
+import threading
+import traceback
+
+from . import schema
+
+log = logging.getLogger(__name__)
+
+_OUT_KEYS = ("out_pdf", "out_html", "out_agenda_html", "out_svg_dir", "stories_output_dir")
+
+
+def derive_paths(input_file: str) -> dict:
+    from leTruc._helpers import _default_paths_from_input
+    p = _default_paths_from_input(input_file)
+    return {"out_pdf": p["pdf"], "out_html": p["html"], "out_agenda_html": p["agenda_html"],
+            "out_svg_dir": p["svg_output_dir"], "stories_output_dir": p["stories_output"]}
+
+
+def _coerce(field: schema.Field, value):
+    """Convertit une valeur du payload ; lève ValueError (message lisible) si impossible."""
+    t = field.type
+    if t == "bool":
+        if isinstance(value, str):
+            return value.strip().lower() in ("1", "true", "oui", "on")
+        return bool(value)
+    if t == "int":
+        try:
+            return int(str(value).strip().replace(",", ".").split(".")[0])
+        except ValueError:
+            raise ValueError("Nombre entier attendu.")
+    if t == "float":
+        try:
+            return float(str(value).strip().replace(",", "."))
+        except ValueError:
+            raise ValueError("Nombre attendu (ex. 1,5).")
+    if value is None:
+        return ""
+    return str(value).strip()
+
+
+def build_pipeline_kwargs(payload: dict) -> tuple[dict, dict[str, str]]:
+    """Valide et convertit le payload de la page en arguments de run_pipeline."""
+    defaults = schema.build_defaults({})
+    kwargs: dict = {}
+    errors: dict[str, str] = {}
+    for f in schema.FIELDS:
+        raw = payload.get(f.key, defaults[f.key])
+        if raw is None or (isinstance(raw, str) and raw.strip() == "" and f.type in ("int", "float")):
+            raw = defaults[f.key]
+        try:
+            kwargs[f.key] = _coerce(f, raw)
+        except ValueError as e:
+            errors[f.key] = str(e)
+    if errors and not kwargs.get("input_file"):
+        kwargs.setdefault("input_file", "")
+
+    # chemins de sortie dérivés du fichier d'entrée quand ils sont vides
+    inp = kwargs.get("input_file", "")
+    if inp:
+        derived = derive_paths(inp)
+        for k in _OUT_KEYS:
+            if not kwargs.get(k):
+                kwargs[k] = derived[k]
+
+    # champs obligatoires
+    for f in schema.FIELDS:
+        if f.required and not kwargs.get(f.key) and f.key not in errors:
+            errors[f.key] = "Ce champ est obligatoire."
+    if inp and not os.path.isfile(inp) and "input_file" not in errors:
+        errors["input_file"] = "Fichier introuvable."
+    if kwargs.get("summer_mode"):
+        f2 = kwargs.get("input_file_2", "")
+        if not f2:
+            errors["input_file_2"] = "Le mode Bidul d'été demande un second fichier."
+        elif not os.path.isfile(f2):
+            errors["input_file_2"] = "Fichier introuvable."
+    if kwargs.get("generate_cover") and kwargs.get("cover_image") and not os.path.isfile(kwargs["cover_image"]):
+        errors["cover_image"] = "Image de couverture introuvable."
+
+    # date_font_name : la page envoie déjà "(Identique au corps)" ; run_pipeline l'attend tel quel
+    if isinstance(payload.get("abbreviations_enabled"), dict):
+        kwargs["abbreviations_enabled"] = {str(k): bool(v) for k, v in payload["abbreviations_enabled"].items()}
+    return kwargs, errors
+
+
+def list_outputs(kwargs: dict) -> list[dict]:
+    """Sorties réellement présentes sur le disque après une création."""
+    candidates = [("PDF", "out_pdf", "file", None), ("SVG", "out_svg_dir", "dir", "generate_svg"),
+                  ("Stories", "stories_output_dir", "dir", "generate_stories"),
+                  ("HTML", "out_html", "file", "generate_html")]
+    out = []
+    for label, key, kind, flag in candidates:
+        path = kwargs.get(key)
+        if flag and not kwargs.get(flag):
+            continue
+        if path and (os.path.isfile(path) if kind == "file" else os.path.isdir(path)):
+            out.append({"label": label, "path": path, "kind": kind})
+    return out
+
+
+class RunManager:
+    """Exécute run_pipeline dans un thread et relaie sa file de messages."""
+
+    def __init__(self, runner=None):
+        self._runner = runner
+        self._stop = threading.Event()
+        self._threads: list[threading.Thread] = []
+        self._running = False
+
+    @property
+    def running(self) -> bool:
+        return self._running
+
+    def stop(self) -> None:
+        self._stop.set()
+
+    def start(self, kwargs: dict, on_event) -> None:
+        if self._running:
+            raise RuntimeError("Une création est déjà en cours.")
+        if self._runner is None:
+            from leTruc._helpers import run_pipeline
+            self._runner = run_pipeline
+        self._stop.clear()
+        self._running = True
+        q: queue.Queue = queue.Queue()
+
+        def work():
+            try:
+                self._runner(q, stop_event=self._stop, **kwargs)
+            except Exception:
+                log.exception("Échec du pipeline")
+                q.put(("final", False, "Erreur inattendue :\n" + traceback.format_exc()))
+
+        def relay():
+            while True:
+                msg = q.get()
+                kind = msg[0]
+                try:
+                    if kind == "start":
+                        on_event({"type": "start", "total": msg[1]})
+                    elif kind == "status":
+                        on_event({"type": "status", "text": msg[1], "step": msg[2]})
+                    elif kind == "final":
+                        self._running = False
+                        on_event({"type": "final", "ok": bool(msg[1]), "message": msg[2]})
+                        return
+                except Exception:
+                    log.exception("Erreur d'envoi d'un événement à la page")
+                    if kind == "final":
+                        return
+
+        for target in (work, relay):
+            t = threading.Thread(target=target, daemon=True)
+            t.start()
+            self._threads.append(t)
