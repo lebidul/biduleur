@@ -39,6 +39,10 @@ font_size_forced: 7.9
 font_fit_epsilon: 0.005
 font_fit_scan_range: 0.4
 font_fit_scan_step: 0.02
+# Auto-fit pages 1-2 : une fois la taille choisie, étire l'interligne (facteur <= 1 + max)
+# pour absorber la place restante. Désactiver : enabled false ou max 0.
+leading_stretch_enabled: true
+leading_stretch_max: 0.05
 leading_ratio: 1.12
 
 # =========================

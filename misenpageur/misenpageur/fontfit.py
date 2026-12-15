@@ -70,3 +70,23 @@ def find_best_font_size(
                 else:
                     b = mid
     return best
+
+
+def find_best_leading_stretch(
+        fits: Callable[[float], bool],
+        max_stretch: float = 0.05,
+        step: float = 0.0025,
+) -> float:
+    """Plus grand facteur d'interligne dans [1, 1 + max_stretch] pour lequel `fits` est vrai.
+
+    Balayage du haut vers le bas (le prédicat n'est pas strictement monotone) ;
+    déterministe. Retourne 1.0 si `max_stretch` <= 0 ou si aucun facteur > 1 ne convient.
+    """
+    if max_stretch <= 0 or step <= 0:
+        return 1.0
+    n = int(round(max_stretch / step))
+    for k in range(n, 0, -1):
+        f = round(1.0 + min(max_stretch, k * step), 6)
+        if f > 1.0 and fits(f):
+            return f
+    return 1.0

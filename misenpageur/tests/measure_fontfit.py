@@ -54,5 +54,5 @@ if __name__ == "__main__":
         rep, dt, pdf, n = run(f, a.out, a.forced, dict(x.split("=") and (x.split("=")[0], float(x.split("=")[1])) for x in a.set))
         sl = rep.get("fit_slack_lines", {})
         print(f"{os.path.basename(f)[:40]:40s} n={n:4d} fs={rep.get('font_size_main'):.3f} "
-              f"unused={rep.get('unused_paragraphs')} slack_lines="
+              f"unused={rep.get('unused_paragraphs')} stretch={rep.get('leading_stretch')} slack_lines="
               + " ".join(f"{k}:{v:.2f}" for k, v in sl.items()) + f" t={dt:.1f}s -> {pdf}")

@@ -9,6 +9,10 @@
 *   Trois champs déduits du nom du fichier (AAAAMM_…), modifiables ; une saisie manuelle n'est pas écrasée avant le changement de fichier. Le numéro tient compte du Bidul d'été (juillet + août = un seul numéro ; repère : janvier 2026 = n° 309).
 *   Ils alimentent le titre par défaut du poster (« Le Bidul décembre 2026 »), l'URL de l'article WordPress et le numéro WordPress (le champ du bloc WordPress disparaît). Non enregistrés dans la config exportée.
 
+## 📐 Auto-fit pages 1-2 : étirement de l'interligne
+*   Une fois la taille de police choisie (mode auto uniquement), l'interligne peut être étiré jusqu'à +5 % (`leading_stretch_max`, désactivable via `leading_stretch_enabled: false`) pour absorber la place restante en bas des colonnes ; seul l'interligne change, les espacements restent identiques. Diagnostic : `report["leading_stretch"]`.
+*   Correctif : le cache de styles de paragraphe (`_STYLE_CACHE`) ignorait l'interligne et pouvait fausser les simulations successives à interligne différent.
+
 ## 🧹 Retrait de Tkinter
 *   Suppression de l'ancienne interface Tkinter (`leTruc/app.py`, `widgets.py`, `callbacks.py`, `tooltips.py`, `victory.py`, `wordpress_panel.py`, `menu.py`, `main.py`) et de la dépendance `tkinterdnd2`.
 *   `leTruc/_helpers.py` n'importe plus `tkinter`.

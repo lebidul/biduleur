@@ -4,7 +4,7 @@ import sys
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
-from misenpageur.misenpageur.fontfit import find_best_font_size
+from misenpageur.misenpageur.fontfit import find_best_font_size, find_best_leading_stretch
 
 
 def test_monotone_converges_to_threshold():
@@ -41,3 +41,23 @@ def test_nothing_fits_returns_lo():
 def test_deterministic():
     pred = lambda fs: fs <= 6.789  # noqa: E731
     assert find_best_font_size(pred, 5, 30) == find_best_font_size(pred, 5, 30)
+
+
+def test_stretch_respects_max_and_picks_largest_fitting():
+    assert find_best_leading_stretch(lambda k: True, 0.05) == 1.05
+    r = find_best_leading_stretch(lambda k: k <= 1.0333, 0.05)
+    assert 1.03 <= r <= 1.0333
+    assert find_best_leading_stretch(lambda k: k <= 1.0333, 0.02) == 1.02
+
+
+def test_stretch_disabled_or_nothing_fits_is_one():
+    assert find_best_leading_stretch(lambda k: True, 0.0) == 1.0
+    assert find_best_leading_stretch(lambda k: False, 0.05) == 1.0
+
+
+def test_stretch_non_monotone_and_deterministic():
+    f = lambda k: not (1.02 < k < 1.04)
+    assert find_best_leading_stretch(f, 0.05) == 1.05
+    g = lambda k: k <= 1.02 or k == 1.045
+    assert find_best_leading_stretch(g, 0.05) == 1.045
+    assert find_best_leading_stretch(g, 0.05) == find_best_leading_stretch(g, 0.05)

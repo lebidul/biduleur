@@ -28,7 +28,7 @@ from .textflow import (
     _is_event, _is_image, _is_subfestival, _is_subevent, _mk_style_for_kind, _mk_text_for_kind,
     configure_inline_images, configure_bidul_label, measure_used_height
 )
-from .fontfit import find_best_font_size
+from .fontfit import find_best_font_size, find_best_leading_stretch
 from .image_builder import generate_story_images
 from .utils import mm_to_pt
 
@@ -644,6 +644,7 @@ def draw_document(c, project_root: str, cfg: Config, layout: Layout, config_path
 
     # --- Calcul taille de police & Planification du texte pour pages 1 & 2 ---
     best_fs = 0.0
+    leading_stretch = 1.0
 
     if getattr(cfg, 'font_size_mode', 'auto') == 'force':
         best_fs = getattr(cfg, 'font_size_forced', 10.0)
@@ -667,13 +668,29 @@ def draw_document(c, project_root: str, cfg: Config, layout: Layout, config_path
         )
         log.info(f"Taille de police optimale calculée : {best_fs:.2f} pt")
 
-    spacing_policy = SpacingPolicy(spacing_cfg, paragraph_style(cfg.font_name, best_fs, cfg.leading_ratio).leading)
+        # Étirement de l'interligne (<= leading_stretch_max) pour consommer la place restante.
+        # Seul l'interligne est étendu ; les espacements (pt) restent identiques.
+        if getattr(cfg, 'leading_stretch_enabled', True) and getattr(cfg, 'leading_stretch_max', 0.0) > 0:
+            def _fits_stretch(k: float) -> bool:
+                lr = cfg.leading_ratio * k
+                style_k = paragraph_style(cfg.font_name, best_fs, lr)
+                spacing_k = SpacingPolicy(spacing_cfg, style_k.leading)
+                _, tot_k = _simulate_allocation_at_fs(c, S, order_fs, paras, cfg.font_name, best_fs, lr,
+                                                      cfg.inner_padding, spacing_k, bullet_cfg, date_box, date_style,
+                                                      split_min_gain_ratio=cfg.split_min_gain_ratio)
+                return tot_k >= len(paras)
+            leading_stretch = find_best_leading_stretch(_fits_stretch, cfg.leading_stretch_max)
+            log.info(f"Étirement de l'interligne : x{leading_stretch:.4f}")
+
+    lr_main = cfg.leading_ratio * leading_stretch
+    report["leading_stretch"] = leading_stretch
+    spacing_policy = SpacingPolicy(spacing_cfg, paragraph_style(cfg.font_name, best_fs, lr_main).leading)
     s5_full, s5_tail, s6_prelude, s6_full, rest_after_p2 = plan_pair_with_split(
-        c, S["S5"], S["S6"], "S5", "S6", paras, cfg.font_name, best_fs, cfg.leading_ratio, cfg.inner_padding,
+        c, S["S5"], S["S6"], "S5", "S6", paras, cfg.font_name, best_fs, lr_main, cfg.inner_padding,
         cfg.split_min_gain_ratio, spacing_policy, bullet_cfg, date_box, date_style
     )
     s3_full, s3_tail, s4_prelude, s4_full, rest_after_p1 = plan_pair_with_split(
-        c, S["S3"], S["S4"], "S3", "S4", rest_after_p2, cfg.font_name, best_fs, cfg.leading_ratio, cfg.inner_padding,
+        c, S["S3"], S["S4"], "S3", "S4", rest_after_p2, cfg.font_name, best_fs, lr_main, cfg.inner_padding,
         cfg.split_min_gain_ratio, spacing_policy, bullet_cfg, date_box, date_style
     )
     report["unused_paragraphs"] = len(rest_after_p1)
@@ -681,12 +698,12 @@ def draw_document(c, project_root: str, cfg: Config, layout: Layout, config_path
 
     # Place restante (pt) en bas de chaque colonne des pages 1-2 (diagnostic du remplissage).
     try:
-        _leading = paragraph_style(cfg.font_name, best_fs, cfg.leading_ratio).leading
+        _leading = paragraph_style(cfg.font_name, best_fs, lr_main).leading
         _plan = {"S5": ([], s5_full, s5_tail), "S6": (s6_prelude, s6_full, []),
                  "S3": ([], s3_full, s3_tail), "S4": (s4_prelude, s4_full, [])}
         _slack = {}
         for _n, (_pre, _full, _tail) in _plan.items():
-            _used = measure_used_height(S[_n], _pre, _full, _tail, cfg.font_name, best_fs, cfg.leading_ratio,
+            _used = measure_used_height(S[_n], _pre, _full, _tail, cfg.font_name, best_fs, lr_main,
                                         cfg.inner_padding, _n, spacing_policy, bullet_cfg, date_box, date_style)
             _slack[_n] = max(0.0, (S[_n].h - 2 * cfg.inner_padding) - _used)
         report["fit_slack_pt"] = _slack
@@ -711,14 +728,14 @@ def draw_document(c, project_root: str, cfg: Config, layout: Layout, config_path
     if not cfg.skip_cover:
         prepped_cover = _prepare_cover_for_print(cover_path, S["S2"].w, S["S2"].h, cfg)  # cover_path est déjà absolu
         draw_s2_cover(c, S["S2"], prepped_cover, cfg.inner_padding)
-    draw_section_fixed_fs_with_tail(c, S["S3"], s3_full, s3_tail, cfg.font_name, best_fs, cfg.leading_ratio,
+    draw_section_fixed_fs_with_tail(c, S["S3"], s3_full, s3_tail, cfg.font_name, best_fs, lr_main,
                                     cfg.inner_padding, "S3", spacing_policy, bullet_cfg, date_box, date_line, date_style)
-    draw_section_fixed_fs_with_prelude(c, S["S4"], s4_prelude, s4_full, cfg.font_name, best_fs, cfg.leading_ratio,
+    draw_section_fixed_fs_with_prelude(c, S["S4"], s4_prelude, s4_full, cfg.font_name, best_fs, lr_main,
                                        cfg.inner_padding, "S4", spacing_policy, bullet_cfg, date_box, date_line, date_style)
     c.showPage()
-    draw_section_fixed_fs_with_tail(c, S["S5"], s5_full, s5_tail, cfg.font_name, best_fs, cfg.leading_ratio,
+    draw_section_fixed_fs_with_tail(c, S["S5"], s5_full, s5_tail, cfg.font_name, best_fs, lr_main,
                                     cfg.inner_padding, "S5", spacing_policy, bullet_cfg, date_box, date_line, date_style)
-    draw_section_fixed_fs_with_prelude(c, S["S6"], s6_prelude, s6_full, cfg.font_name, best_fs, cfg.leading_ratio,
+    draw_section_fixed_fs_with_prelude(c, S["S6"], s6_prelude, s6_full, cfg.font_name, best_fs, lr_main,
                                        cfg.inner_padding, "S6", spacing_policy, bullet_cfg, date_box, date_line, date_style)
 
     # --- RENDU PAGE 3 (POSTER) ---

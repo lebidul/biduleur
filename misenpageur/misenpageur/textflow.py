@@ -496,7 +496,7 @@ def _mk_style_for_kind(base: ParagraphStyle, kind: str,
     base_font = getattr(base, 'fontName', '')
     if kind == "EVENT":
         cache_key = (
-            "EVENT", base_font, font_size,
+            "EVENT", base_font, round(base.leading, 4), font_size,
             bullet_cfg.event_hanging_indent,
             bullet_cfg.bullet_text_indent,
             bullet_cfg.bullet_size_ratio,
@@ -520,7 +520,7 @@ def _mk_style_for_kind(base: ParagraphStyle, kind: str,
         ta = _ALIGNMENT_MAP.get(ds.alignment, TA_LEFT)
         ds_color = getattr(ds, "color", None) or "#000000"
         cache_key = (
-            "DATE", base_font, font_size,
+            "DATE", base_font, round(base.leading, 4), font_size,
             date_box.enabled,
             date_box.border_width,
             date_box.border_color,
@@ -553,7 +553,7 @@ def _mk_style_for_kind(base: ParagraphStyle, kind: str,
 
     if kind == "SUBFEST":
         # (Legacy) Sous-en-tête festival : italique + bold, sans puce, indent réduit, gauche
-        cache_key = ("SUBFEST", base_font, font_size,
+        cache_key = ("SUBFEST", base_font, round(base.leading, 4), font_size,
                      bullet_cfg.event_hanging_indent)
         if cache_key in _STYLE_CACHE:
             return _STYLE_CACHE[cache_key]
@@ -568,7 +568,7 @@ def _mk_style_for_kind(base: ParagraphStyle, kind: str,
     if kind == "MONTH_HEADER":
         # Séparateur de mois (mode Bidul d'été) : centré, bold, taille majorée.
         mh_size = font_size * 1.5
-        cache_key = ("MONTH_HEADER", base_font, font_size)
+        cache_key = ("MONTH_HEADER", base_font, round(base.leading, 4), font_size)
         if cache_key in _STYLE_CACHE:
             return _STYLE_CACHE[cache_key]
         style = ParagraphStyle(
@@ -592,7 +592,7 @@ def _mk_style_for_kind(base: ParagraphStyle, kind: str,
         # (≈ 4pt après le bullet character).
         ev_indent = bullet_cfg.event_hanging_indent
         cache_key = (
-            "SUBEVENT", base_font, font_size,
+            "SUBEVENT", base_font, round(base.leading, 4), font_size,
             ev_indent, bullet_cfg.bullet_size_ratio,
         )
         if cache_key in _STYLE_CACHE:
