@@ -94,6 +94,19 @@ class Api:
             return None
         return res if isinstance(res, str) else res[0]
 
+    def get_image_preview(self, path: str, max_px: int = 160) -> str:
+        import base64
+        import io
+        try:
+            from PIL import Image
+            with Image.open(path) as im:
+                im.thumbnail((max_px, max_px))
+                buf = io.BytesIO()
+                im.convert("RGB").save(buf, "PNG")
+            return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+        except Exception:
+            return ""
+
     def open_path(self, path: str) -> None:
         if not path or not os.path.exists(path):
             return

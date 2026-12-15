@@ -28,3 +28,12 @@ def test_check_input_fichier_absent(tmp_path):
 def test_derive_paths(tmp_path):
     r = Api().derive_paths(str(tmp_path / "m.xlsx"))
     assert r["out_pdf"].endswith("m.pdf")
+
+
+def test_get_image_preview(tmp_path):
+    from PIL import Image
+    p = tmp_path / "a.png"
+    Image.new("RGB", (400, 300), "red").save(p)
+    url = Api().get_image_preview(str(p), 100)
+    assert url.startswith("data:image/png;base64,")
+    assert Api().get_image_preview(str(tmp_path / "absent.png")) == ""

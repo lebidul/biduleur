@@ -87,8 +87,54 @@
     </div>
   </fieldset>
 
-  <!-- ② et ③ : Tâches 6 et 7 -->
-  <div id="step2-anchor"></div>
+<fieldset id="step2">
+  <legend>② Options du mois</legend>
+
+  <div class="row"><strong>Couverture</strong>
+    <span class="hint">(case « Avec couverture » : ⚙ Réglages avancés › Mise en page)</span></div>
+  <div id="cover-extra">
+    <div class="row">
+      <img id="cover-thumb" alt="" style="max-height:64px;display:none;border-radius:4px">
+      <input type="text" class="wide" data-key="cover_image" placeholder="Image de couverture">
+      <button onclick="pickInto('cover_image','image')">Choisir…</button>
+    </div>
+    <div class="row">
+      <input type="text" data-key="auteur_couv" placeholder="Auteur de la photo">
+      <input type="text" class="wide" data-key="auteur_couv_url" placeholder="URL de l'auteur (https://…)">
+    </div>
+  </div>
+
+  <div class="row"><strong>Cucaracha</strong>
+    <label><input type="radio" name="cuca" value="none"> Rien</label>
+    <label><input type="radio" name="cuca" value="text"> Texte</label>
+    <label><input type="radio" name="cuca" value="image"> Image</label></div>
+  <div id="cuca-text" class="hidden">
+    <textarea data-key="cucaracha_value" rows="3" style="width:100%"></textarea>
+    <div class="hint">Le texte est réduit automatiquement pour tenir dans l'encart.</div></div>
+  <div id="cuca-image" class="hidden row">
+    <input type="text" class="wide" id="cuca-image-path" placeholder="Image du Cucaracha">
+    <button onclick="pickCucaImage()">Choisir…</button></div>
+
+  <div class="row"><label class="grow"><strong>Titre du poster</strong> (obligatoire)
+    <input type="text" class="wide" data-key="poster_title" placeholder="ex. L'AGENDA DE FÉVRIER"></label></div>
+  <div class="row"><strong>Taille de police</strong>
+    <label><input type="radio" name="fsm" value="auto"> Automatique</label>
+    <label><input type="radio" name="fsm" value="forced"> Forcée</label>
+    <input type="text" size="5" data-key="font_size_forced" id="fs-forced" class="hidden"> <span id="fs-unit" class="hidden">pt</span></div>
+
+  <div class="row"><strong>Fichiers à créer</strong></div>
+  <div class="row">
+    <label><input type="checkbox" checked disabled> PDF</label>
+    <label><input type="checkbox" data-key="print_pdf"> PDF d'impression</label>
+    <label><input type="checkbox" data-key="generate_svg"> SVG éditables (Inkscape)</label>
+    <label><input type="checkbox" data-key="generate_html"> Fichiers HTML</label></div>
+  <div class="row"><span class="hint">Dossier de sortie :</span>
+    <span id="out-dir" class="hint grow"></span>
+    <button onclick="changeOutDir()">Changer</button></div>
+
+  <div id="step2-blocks"><!-- Stories et WordPress : Tâche 9 --></div>
+</fieldset>
+  <!-- ③ : Tâche 7 -->
   <div id="step3-anchor"></div>
 </main>
 <!-- panneau avancé : Tâche 8 -->
@@ -119,21 +165,87 @@ let pathsAuto = true;               // les sorties suivent le fichier d'entrée 
 function onValueChanged(k) {
   if (k === 'summer_mode') document.getElementById('summer-extra').classList.toggle('hidden', !S.values.summer_mode);
   if (typeof refreshVisibility === 'function') refreshVisibility();
+  if (typeof refreshStep2 === 'function') refreshStep2();
+  if (k === 'cover_image' && typeof refreshCoverThumb === 'function') refreshCoverThumb();
 }
 
+const inputSeq = {};                // numéro de la dernière vérification par zone (ignore les réponses périmées)
 async function setInput(zone, path) {
   const key = zone === 'drop2' ? 'input_file_2' : 'input_file';
+  const seq = inputSeq[zone] = (inputSeq[zone] || 0) + 1;
   setValue(key, path);
   const st = document.getElementById(zone === 'drop2' ? 'input2-status' : 'input-status');
   st.textContent = 'Vérification…'; st.className = 'hint';
-  const r = await api().check_input(path);
-  const name = path.split(/[\\/]/).pop();
-  st.textContent = r.ok ? `✔ ${name} — ${r.message}` : `✖ ${r.message}`;
-  st.className = r.ok ? 'ok' : 'err';
-  if (zone === 'drop' && r.ok && pathsAuto) {
-    const d = await api().derive_paths(path);
-    for (const [k, v] of Object.entries(d)) setValue(k, v);
+  try {
+    const r = await api().check_input(path);
+    if (seq !== inputSeq[zone]) return;
+    const name = path.split(/[\\/]/).pop();
+    st.textContent = r.ok ? `✔ ${name} — ${r.message}` : `✖ ${r.message}`;
+    st.className = r.ok ? 'ok' : 'err';
+    if (zone === 'drop' && r.ok && pathsAuto) {
+      const d = await api().derive_paths(path);
+      if (seq !== inputSeq[zone]) return;
+      for (const [k, v] of Object.entries(d)) setValue(k, v);
+    }
+  } catch (e) {
+    if (seq !== inputSeq[zone]) return;
+    st.textContent = '✖ Vérification impossible'; st.className = 'err';
   }
+}
+
+async function pickInto(key, kind) {
+  const p = await api().choose_file(kind);
+  if (p) setValue(key, p);
+}
+async function pickCucaImage() {
+  const p = await api().choose_file('image');
+  if (p) { document.getElementById('cuca-image-path').value = p; S.values.cucaracha_value = p; }
+}
+async function changeOutDir() {
+  const d = await api().choose_dir();
+  if (!d || !S.values.out_pdf) return;
+  const name = S.values.out_pdf.split(/[\\/]/).pop();
+  pathsAuto = false;
+  const sep = d.includes('\\') ? '\\' : '/';
+  setValue('out_pdf', d + sep + name);
+  setValue('out_html', d + sep + name.replace(/\.pdf$/i, '.html'));
+  setValue('out_agenda_html', d + sep + name.replace(/\.pdf$/i, '.agenda.html'));
+  setValue('out_svg_dir', d + sep + 'svgs');
+  setValue('stories_output_dir', d + sep + 'stories');
+}
+async function refreshCoverThumb() {
+  const img = document.getElementById('cover-thumb');
+  const p = S.values.cover_image;
+  const url = p ? await api().get_image_preview(p, 160) : '';
+  img.src = url; img.style.display = url ? '' : 'none';
+}
+function refreshStep2() {
+  document.getElementById('cover-extra').classList.toggle('hidden', !S.values.generate_cover);
+  const cuca = S.values.cucaracha_type;
+  document.getElementById('cuca-text').classList.toggle('hidden', cuca !== 'text');
+  document.getElementById('cuca-image').classList.toggle('hidden', cuca !== 'image');
+  const forced = S.values.font_size_mode === 'forced';
+  document.getElementById('fs-forced').classList.toggle('hidden', !forced);
+  document.getElementById('fs-unit').classList.toggle('hidden', !forced);
+  const out = S.values.out_pdf || '';
+  document.getElementById('out-dir').textContent = out ? out.replace(/[\\/][^\\/]*$/, '') : '(déduit du fichier)';
+}
+function initStep2() {
+  for (const [name, key] of [['cuca', 'cucaracha_type'], ['fsm', 'font_size_mode']]) {
+    document.querySelectorAll(`input[name=${name}]`).forEach(r => {
+      r.checked = r.value === S.values[key];
+      r.addEventListener('change', () => {
+        S.values[key] = r.value;
+        if (key === 'cucaracha_type') {
+          S.values.cucaracha_value = '';
+          document.querySelector('[data-key=cucaracha_value]').value = '';
+          document.getElementById('cuca-image-path').value = '';
+        }
+        refreshStep2();
+      });
+    });
+  }
+  refreshStep2(); refreshCoverThumb();
 }
 window.onFilesDropped = (zone, paths) => setInput(zone, paths[0]);
 
@@ -162,6 +274,7 @@ window.addEventListener('pywebviewready', async () => {
   };
   wireDrop('drop'); wireDrop('drop2');
   bind(document);
+  onValueChanged('summer_mode');
   if (typeof initStep2 === 'function') initStep2();
   if (typeof initAdvanced === 'function') initAdvanced();
 });
