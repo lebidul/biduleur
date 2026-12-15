@@ -118,6 +118,21 @@ class Api:
         except Exception:
             return ""
 
+    def get_logo(self, max_px: int = 128) -> str:
+        """Logo des Arts Services (data URL PNG, transparence conservée) ; chaîne vide si introuvable."""
+        import base64
+        import io
+        try:
+            from PIL import Image
+            path = Path(__file__).resolve().parents[2] / "misenpageur" / "assets" / "icons" / "logo-les-arts-services.png"
+            with Image.open(path) as im:
+                im.thumbnail((max_px, max_px))
+                buf = io.BytesIO()
+                im.convert("RGBA").save(buf, "PNG")
+            return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+        except Exception:
+            return ""
+
     # ---- config ----
     def import_config(self) -> dict | None:
         import webview

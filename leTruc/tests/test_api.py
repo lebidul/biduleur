@@ -182,3 +182,8 @@ def test_suggest_article_url_convention():
     page = "https://exemple.fr/wp-admin/post.php?post=42&action=edit"
     u = Api().suggest_article_url(page, "319", "202602_tapage_biduleur_Fevrier_2026.xlsx")
     assert u.startswith("https://exemple.fr/") and "319" in u
+
+
+def test_get_logo_data_url():
+    from leTruc.web.app import Api
+    assert Api().get_logo(64).startswith("data:image/png;base64,")

@@ -64,7 +64,7 @@
 <body>
 <main>
   <div id="header">
-    <h1>Le Truc <span id="version" class="tag"></span> — Crée ton Bidul</h1>
+    <h1><img id="logo" alt="Les Arts Services" class="hidden" style="height:40px;vertical-align:middle;margin-right:10px">Le Truc <span id="version" class="tag"></span> — Crée ton Bidul</h1>
     <div>
       <button id="btn-advanced">⚙ Réglages avancés</button>
       <button id="theme-toggle" title="Thème clair / sombre">☀</button>
@@ -770,6 +770,7 @@ window.addEventListener('pywebviewready', async () => {
   S.schema = st.schema; S.defaults = st.defaults; S.values = { ...st.defaults };
   S.fonts = st.fonts; S.abbreviations = st.abbreviations; S.groups = st.groups;
   document.getElementById('version').textContent = 'v' + st.version;
+  api().get_logo(128).then(u => { if (u) { const l = document.getElementById('logo'); l.src = u; l.classList.remove('hidden'); } }).catch(() => {});
   setTheme(st.theme);
   document.getElementById('theme-toggle').onclick = () => {
     const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
