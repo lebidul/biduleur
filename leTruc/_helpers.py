@@ -237,7 +237,9 @@ def run_pipeline(
         split_pdf: bool = False,  # v1.4.5 : Générer un PDF par page
         print_pdf: bool = False,  # v1.5.0 : Fichiers d'impression
         logos_print_svg_file: str = "",  # v1.5.0 : SVG logos impression
-        generate_html: bool = False,  # v1.5.2 : Génération HTML optionnelle
+        generate_html: bool = False,  # v1.5.2 : Génération HTML optionnelle (HTML intermédiaire ; + agenda si generate_agenda_html est None)
+        generate_agenda_html: bool | None = None,  # v2.0 : garder l'agenda HTML ; None = suit generate_html
+        svg_for_pdf: bool = True,  # v2.0 : SVG du PDF normal (les SVG d'impression ne dépendent que de generate_svg + print_pdf)
         inline_images_enabled: bool = False,
         inline_images_dir: str = "",
         inline_images_scale: float = 0.85,
@@ -288,7 +290,7 @@ def run_pipeline(
 
         # 1. Calculer le nombre total d'étapes à l'avance
         total_steps = 3  # 3 étapes de base : analyse, HTML, PDF/fin
-        if generate_svg and out_svg_dir:
+        if generate_svg and svg_for_pdf and out_svg_dir:
             total_steps += 1
         if generate_stories:
             total_steps += 1
@@ -300,11 +302,14 @@ def run_pipeline(
         current_step = 0
 
         # v1.5.2 : Utiliser des fichiers temporaires pour le HTML si on ne le génère pas
-        if not generate_html:
+        keep_agenda_html = generate_html if generate_agenda_html is None else generate_agenda_html
+        if not generate_html or not keep_agenda_html:
             import tempfile
+        if not generate_html:
             fd1, out_html = tempfile.mkstemp(suffix='.html')
             os.close(fd1)
             _temp_html_files.append(out_html)
+        if not keep_agenda_html:
             fd2, out_agenda_html = tempfile.mkstemp(suffix='.html')
             os.close(fd2)
             _temp_html_files.append(out_agenda_html)
@@ -334,7 +339,7 @@ def run_pipeline(
 
         check_stop_requested(stop_event)  # v1.4.3
         current_step += 1
-        if generate_html:
+        if generate_html or keep_agenda_html:
             status_queue.put(('status', f"Étape {current_step}/{total_steps} : Génération des HTML...", current_step, None))
         else:
             status_queue.put(('status', f"Étape {current_step}/{total_steps} : Préparation des données...", current_step, None))
@@ -528,7 +533,7 @@ def run_pipeline(
                 from misenpageur.misenpageur.pdfbuild import split_pdf_pages
                 split_pdf_files = split_pdf_pages(out_pdf)
 
-        if generate_svg and out_svg_dir:
+        if generate_svg and svg_for_pdf and out_svg_dir:
             check_stop_requested(stop_event)  # v1.4.3
             if not report:
                 report = build_pdf(project_root, cfg, lay, os.devnull, cfg_path, paras)
@@ -601,9 +606,8 @@ def run_pipeline(
         summary_lines = [
             f"Fichier d'entrée : {os.path.basename(input_file)}", "-" * 40, "Fichiers de sortie créés :"
         ]
-        if generate_html:
-            if out_html: summary_lines.append(f"  - HTML: {out_html}")
-            if out_agenda_html: summary_lines.append(f"  - HTML (Agenda): {out_agenda_html}")
+        if generate_html and out_html: summary_lines.append(f"  - HTML: {out_html}")
+        if keep_agenda_html and out_agenda_html: summary_lines.append(f"  - HTML (Agenda): {out_agenda_html}")
         if wordpress_line: summary_lines.append(wordpress_line)
         summary_lines.extend(issue_lines)
         if out_pdf: summary_lines.append(f"  - PDF: {out_pdf}")
@@ -655,6 +659,8 @@ def run_pipeline(
                 config_data["_split_pdf"] = split_pdf  # v1.4.5
                 config_data["_print_pdf"] = print_pdf  # v1.5.0
                 config_data["_generate_html"] = generate_html  # v1.5.2
+                config_data["_generate_agenda_html"] = keep_agenda_html
+                config_data["_svg_pdf"] = svg_for_pdf
                 config_data["_inline_images_enabled"] = inline_images_enabled
                 config_data["_inline_images_dir"] = inline_images_dir
                 config_data["_inline_images_scale"] = inline_images_scale
