@@ -96,7 +96,7 @@ def _create_story_cover(cfg: StoryConfig, main_cfg: Config, project_root: str):
     """Génère l'image de couverture et retourne 1 en cas de succès, 0 sinon."""
     # ... (fonction inchangée)
     cover_path = Path(project_root) / main_cfg.cover_image
-    if not cover_path.exists():
+    if not main_cfg.cover_image or not cover_path.is_file():
         log.warning(f"Image de couverture introuvable, la story de couv ne sera pas générée.")
         return 0 # Retourne 0 car aucun fichier n'a été créé
     background = Image.new("RGB", (cfg.width, cfg.height), color="#000000")
