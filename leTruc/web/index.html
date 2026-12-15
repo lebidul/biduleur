@@ -58,6 +58,7 @@
   details.block > summary { cursor: pointer; font-weight: 600; color: var(--accent-dark); }
   .tag { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 8px; }
   .hidden { display: none !important; }
+  #summary .alert { color: var(--warning); }
 </style>
 </head>
 <body>
@@ -134,8 +135,25 @@
 
   <div id="step2-blocks"><!-- Stories et WordPress : Tâche 9 --></div>
 </fieldset>
-  <!-- ③ : Tâche 7 -->
-  <div id="step3-anchor"></div>
+<fieldset id="step3">
+  <legend>③ Création</legend>
+  <div class="row">
+    <button id="run" onclick="startRun()" style="flex:1">🚀 Créer le Bidul !</button>
+    <button id="stop" onclick="stopRun()" class="hidden" style="background:#c53030;color:#fff">⏹ Stop</button>
+  </div>
+  <progress id="bar" value="0" max="1" class="hidden" style="width:100%"></progress>
+  <div id="step-line" class="hint"></div>
+  <div id="result" class="hidden">
+    <div id="summary"></div>
+    <div id="err-box" class="hidden">
+      <div id="err-headline" class="err"></div>
+      <details><summary>Détail technique</summary><pre id="err-detail" style="white-space:pre-wrap"></pre></details>
+      <button onclick="copyDetail()">Copier le détail</button>
+    </div>
+    <div class="row" id="open-buttons"></div>
+  </div>
+</fieldset>
+<canvas id="rain" class="hidden" style="position:fixed;inset:0;pointer-events:none"></canvas>
 </main>
 <!-- panneau avancé : Tâche 8 -->
 <script>
@@ -263,6 +281,106 @@ function wireDrop(zoneId) {
   el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('over'); });
   el.addEventListener('dragleave', () => el.classList.remove('over'));
   el.addEventListener('drop', () => el.classList.remove('over'));
+}
+
+function payload() {
+  const p = { ...S.values };
+  if (typeof collectExtras === 'function') Object.assign(p, collectExtras());
+  return p;
+}
+async function startRun() {
+  document.querySelectorAll('.invalid').forEach(e => e.classList.remove('invalid'));
+  const r = await api().start_run(payload());
+  if (!r.ok) {
+    if (r.errors) showErrors(r.errors);
+    else alert(r.error || 'Impossible de lancer la création.');
+    return;
+  }
+  document.getElementById('run').classList.add('hidden');
+  document.getElementById('stop').classList.remove('hidden');
+  document.getElementById('stop').disabled = false;
+  document.getElementById('bar').classList.remove('hidden');
+  document.getElementById('bar').value = 0;
+  document.getElementById('result').classList.add('hidden');
+  document.getElementById('step-line').textContent = 'Démarrage du processus…';
+}
+function stopRun() {
+  document.getElementById('stop').disabled = true;
+  document.getElementById('step-line').textContent = 'Arrêt en cours…';
+  api().stop_run();
+}
+function showErrors(errors) {
+  let first = null;
+  for (const [k, msg] of Object.entries(errors)) {
+    document.querySelectorAll(`[data-key="${k}"]`).forEach(el => {
+      el.classList.add('invalid'); el.title = msg; first = first || el;
+    });
+  }
+  const lines = Object.entries(errors).map(([k, m]) => `• ${labelOf(k)} : ${m}`).join('\n');
+  alert('Vérifiez ces champs :\n\n' + lines);
+  if (first) {
+    if (typeof openAdvancedFor === 'function' && first.closest('#advanced')) openAdvancedFor(first);
+    first.scrollIntoView({ block: 'center' }); first.focus();
+  }
+}
+function labelOf(k) { const f = S.schema.find(x => x.key === k); return f ? (f.label || k) : k; }
+
+window.onProgress = (step, total, text) => {
+  const bar = document.getElementById('bar');
+  bar.max = Math.max(total, 1); bar.value = step;
+  document.getElementById('step-line').textContent = total ? `Étape ${step}/${total} : ${text}` : text;
+};
+window.onDone = (ok, message, outputs, headline, detail) => {
+  document.getElementById('run').classList.remove('hidden');
+  document.getElementById('stop').classList.add('hidden');
+  const bar = document.getElementById('bar'); bar.value = bar.max;
+  document.getElementById('result').classList.remove('hidden');
+  const sum = document.getElementById('summary'); sum.innerHTML = '';
+  const errBox = document.getElementById('err-box');
+  const interrupted = !ok && /interrompu/i.test(message);
+  document.getElementById('step-line').textContent = ok ? 'Terminé avec succès.' : (interrupted ? 'Interrompu.' : 'Échec.');
+  if (ok || interrupted) {
+    errBox.classList.add('hidden');
+    for (const line of message.split('\n')) {
+      const d = document.createElement('div'); d.textContent = line;
+      if (/⚠|NON publié|NON mis à jour/.test(line)) d.className = 'alert';
+      sum.appendChild(d);
+    }
+  } else {
+    errBox.classList.remove('hidden');
+    document.getElementById('err-headline').textContent = headline;
+    document.getElementById('err-detail').textContent = detail;
+    sum.textContent = '';
+  }
+  const ob = document.getElementById('open-buttons'); ob.innerHTML = '';
+  for (const o of outputs) {
+    const b = document.createElement('button');
+    b.textContent = o.kind === 'file' ? `Ouvrir le ${o.label}` : `Ouvrir le dossier ${o.label}`;
+    b.onclick = () => api().open_path(o.path); ob.appendChild(b);
+  }
+  const pdf = outputs.find(o => o.label === 'PDF');
+  if (pdf) {
+    const b = document.createElement('button'); b.textContent = 'Ouvrir le dossier';
+    b.onclick = () => api().open_path(pdf.path.replace(/[\\/][^\\/]*$/, '')); ob.appendChild(b);
+  }
+  if (ok && typeof rain === 'function') rain();
+};
+function copyDetail() {
+  const t = document.getElementById('err-headline').textContent + '\n\n' + document.getElementById('err-detail').textContent;
+  navigator.clipboard.writeText(t);
+}
+function rain() {
+  const c = document.getElementById('rain'); c.classList.remove('hidden');
+  c.width = innerWidth; c.height = innerHeight;
+  const g = c.getContext('2d'), colors = ['#d938d3', '#63b3ed', '#f6ad55', '#68d391'];
+  const cards = Array.from({ length: 40 }, () => ({ x: Math.random() * c.width, y: -Math.random() * c.height,
+    v: 2 + Math.random() * 4, w: 14 + Math.random() * 14, col: colors[Math.floor(Math.random() * 4)] }));
+  let frames = 0;
+  (function tick() {
+    g.clearRect(0, 0, c.width, c.height);
+    for (const k of cards) { k.y += k.v; g.fillStyle = k.col; g.fillRect(k.x, k.y, k.w, k.w * 1.4); }
+    if (++frames < 180) requestAnimationFrame(tick); else c.classList.add('hidden');
+  })();
 }
 
 function setTheme(t) {

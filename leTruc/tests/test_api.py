@@ -48,3 +48,34 @@ def test_get_image_preview_shrinks(tmp_path):
     url = Api().get_image_preview(str(p), 100)
     im = Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1])))
     assert max(im.size) <= 100
+
+
+import threading
+
+from leTruc.web import schema, service
+
+
+def test_start_run_erreurs_de_champ(tmp_path):
+    p = schema.build_defaults({})
+    r = Api().start_run(p)  # pas de fichier d'entrée ni de titre
+    assert r["ok"] is False and "input_file" in r["errors"] and "poster_title" in r["errors"]
+
+
+def test_start_run_lance_et_notifie(tmp_path, monkeypatch):
+    f = tmp_path / "m.xlsx"
+    f.write_text("x")
+    sent, done = [], threading.Event()
+    from leTruc.web import app as appmod
+    monkeypatch.setattr(appmod, "_js", lambda call, *a: (sent.append((call, a)), call == "onDone" and done.set()))
+
+    def runner(q, stop_event=None, **kw):
+        q.put(("start", 2)); q.put(("status", "Étape 1/2", 1, None)); q.put(("final", True, "Terminé"))
+
+    api = Api()
+    api._run = service.RunManager(runner=runner)
+    p = schema.build_defaults({})
+    p.update({"input_file": str(f), "poster_title": "T"})
+    assert api.start_run(p) == {"ok": True}
+    assert done.wait(5)
+    assert [c for c, _ in sent] == ["onProgress", "onProgress", "onDone"]
+    assert sent[-1][1][0] is True

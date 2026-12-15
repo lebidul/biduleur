@@ -107,6 +107,33 @@ class Api:
         except Exception:
             return ""
 
+    # ---- création ----
+    def start_run(self, payload: dict) -> dict:
+        if self._run.running:
+            return {"ok": False, "error": "Une création est déjà en cours."}
+        kwargs, errors = service.build_pipeline_kwargs(payload)
+        if errors:
+            return {"ok": False, "errors": errors}
+        self._last_kwargs = dict(kwargs)
+        total = {"n": 0}
+
+        def on_event(ev: dict) -> None:
+            if ev["type"] == "start":
+                total["n"] = ev["total"]
+                _js("onProgress", 0, ev["total"], "Démarrage…")
+            elif ev["type"] == "status":
+                _js("onProgress", ev["step"], total["n"], ev["text"])
+            else:
+                ex = explain_error(None if ev["ok"] else ev["message"])
+                outputs = service.list_outputs(self._last_kwargs) if ev["ok"] else []
+                _js("onDone", ev["ok"], ev["message"], outputs, ex.headline, ex.detail)
+
+        self._run.start(kwargs, on_event)
+        return {"ok": True}
+
+    def stop_run(self) -> None:
+        self._run.stop()
+
     def open_path(self, path: str) -> None:
         if not path or not os.path.exists(path):
             return
