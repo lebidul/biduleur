@@ -138,7 +138,7 @@ def _call(cfg: WordPressConfig, method: str, path: str, body: dict | None = None
         with urllib.request.urlopen(req, timeout=_TIMEOUT) as resp:
             return json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
-        raise _map_http_error(e) from None
+        raise _map_http_error(e, f"{method} {path}") from None
     except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError) as e:
         reason = getattr(e, "reason", e)
         raise WordPressError("network", f"Site injoignable ({reason}). Vérifiez la connexion et l'URL.") from None
@@ -153,13 +153,20 @@ def _request(cfg: WordPressConfig, method: str, route: str, body: dict | None = 
     return _call(cfg, method, f"pages/{int(cfg.page_id)}{route}", body=body, query=query)
 
 
-def _map_http_error(e: urllib.error.HTTPError) -> WordPressError:
+def _map_http_error(e: urllib.error.HTTPError, where: str = "") -> WordPressError:
+    body = ""
     try:
-        payload = json.loads(e.read().decode("utf-8", "replace"))
+        body = e.read().decode("utf-8", "replace")
+        payload = json.loads(body)
         code, msg = str(payload.get("code", "")), str(payload.get("message", ""))
     except (ValueError, AttributeError):
         code, msg = "", ""
     detail = f" [{code}] {msg}".rstrip() if (code or msg) else ""
+    if not detail and body.strip():  # réponse non JSON : pare-feu / serveur web
+        text = re.sub(r"<[^>]+>", " ", body)
+        detail = " Réponse : " + " ".join(text.split())[:200]
+    if where:
+        detail += f" (requête : {where})"
     if code == "itsec_rest_api_access_restricted":
         return WordPressError("auth", "Accès REST refusé par Solid Security : vérifiez que l'identifiant et le "
                                       "mot de passe d'application sont corrects, et que l'API REST n'est pas "
