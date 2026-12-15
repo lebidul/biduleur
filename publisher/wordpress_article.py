@@ -10,6 +10,7 @@ import logging
 import mimetypes
 import uuid
 from html import escape
+from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import quote
 
@@ -63,6 +64,14 @@ def _cover_jpeg(path: str) -> bytes:
         return buf.getvalue()
 
 
+@dataclass
+class IssueMedia:
+    pdf_id: int
+    pdf_url: str
+    img_id: int
+    img_url: str
+
+
 def _upload(cfg: WordPressConfig, data: bytes, filename: str, mime: str) -> dict:
     disposition = f"attachment; filename*=UTF-8''{quote(filename)}"
     media = _call(cfg, "POST", "media", raw=data,
@@ -72,15 +81,30 @@ def _upload(cfg: WordPressConfig, data: bytes, filename: str, mime: str) -> dict
     return media
 
 
+def check_files(pdf_path: str, cover_path: str) -> None:
+    for label, path in (("PDF", pdf_path), ("Photo de couverture", cover_path)):
+        if not path or not Path(path).is_file():
+            raise WordPressError("config", f"{label} introuvable : {path!r}")
+
+
+def upload_issue_media(cfg: WordPressConfig, year: int, month: int, number: int,
+                       pdf_path: str, cover_path: str) -> IssueMedia:
+    """Téléverse le PDF (``2026-12 Bidul-319.pdf``) et la couverture (JPEG) dans la médiathèque."""
+    check_files(pdf_path, cover_path)
+    pdf_name = pdf_upload_name(year, month, number)
+    pdf = _upload(cfg, Path(pdf_path).read_bytes(), pdf_name,
+                  mimetypes.guess_type(pdf_name)[0] or "application/pdf")
+    img = _upload(cfg, _cover_jpeg(cover_path), f"Le-Bidul-{number}.jpg", "image/jpeg")
+    return IssueMedia(int(pdf["id"]), pdf["source_url"], int(img["id"]), img["source_url"])
+
+
 def create_bidul_draft(cfg: WordPressConfig, year: int, month: int, number: int,
-                       pdf_path: str, cover_path: str) -> PublishResult:
+                       pdf_path: str, cover_path: str, media: IssueMedia | None = None) -> PublishResult:
     """Crée (ou met à jour s'il est encore en brouillon) l'article du Bidul du mois, en brouillon."""
     cfg.validate()
     if not 1 <= month <= 12 or number <= 0:
         raise WordPressError("config", "Mois ou numéro du Bidul invalide.")
-    for label, path in (("PDF", pdf_path), ("Photo de couverture", cover_path)):
-        if not path or not Path(path).is_file():
-            raise WordPressError("config", f"{label} introuvable : {path!r}")
+    check_files(pdf_path, cover_path)
 
     slug = article_slug(year, month, number)
     existing = _call(cfg, "GET", "posts", query=f"?slug={slug}&status=any&context=edit&_fields=id,status")
@@ -88,11 +112,9 @@ def create_bidul_draft(cfg: WordPressConfig, year: int, month: int, number: int,
         raise WordPressError("config", f"L'article « {slug} » existe déjà et n'est plus en brouillon "
                                        f"(statut {existing[0].get('status')}) : il n'a pas été modifié.")
 
-    pdf_name = pdf_upload_name(year, month, number)
-    pdf = _upload(cfg, Path(pdf_path).read_bytes(), pdf_name,
-                  mimetypes.guess_type(pdf_name)[0] or "application/pdf")
-    img = _upload(cfg, _cover_jpeg(cover_path), f"Le-Bidul-{number}.jpg", "image/jpeg")
-    content = build_content(int(pdf["id"]), pdf["source_url"], pdf_name[:-4], int(img["id"]), img["source_url"])
+    media = media or upload_issue_media(cfg, year, month, number, pdf_path, cover_path)
+    content = build_content(media.pdf_id, media.pdf_url, pdf_upload_name(year, month, number)[:-4],
+                            media.img_id, media.img_url)
 
     body = {"title": article_title(year, month, number), "slug": slug, "status": "draft", "content": content}
     log.info("Création du brouillon WordPress : %s", slug)

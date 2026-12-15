@@ -7,6 +7,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from publisher import wordpress as wp
+from publisher.wordpress_anciens import DEFAULT_ANCIENS_URL, parse_page_ref
 
 log = logging.getLogger(__name__)
 
@@ -22,6 +23,9 @@ def create_wordpress_section(parent, app, ui_row):
     app.wp_status_var = tk.StringVar(value="publish")
     app.wp_article_var = tk.BooleanVar(value=False)
     app.wp_number_var = tk.StringVar(value="")
+    app.wp_anciens_var = tk.BooleanVar(value=False)
+    app.wp_anciens_url_var = tk.StringVar(value=DEFAULT_ANCIENS_URL)
+    app.wp_anciens_status_var = tk.StringVar(value="publish")
 
     frame = ttk.LabelFrame(parent, text="Publication WordPress (agenda HTML)", padding="10")
     frame.grid(row=ui_row['r'], column=0, columnspan=3, sticky="ew", pady=10)
@@ -50,35 +54,53 @@ def create_wordpress_section(parent, app, ui_row):
     tk.Label(article, text="  N° du Bidul :").pack(side=tk.LEFT)
     tk.Entry(article, textvariable=app.wp_number_var, width=6).pack(side=tk.LEFT)
 
+    anciens = ttk.Frame(frame)
+    anciens.grid(row=6, column=0, columnspan=2, sticky="ew", padx=5, pady=(8, 3))
+    anciens.columnconfigure(1, weight=1)
+    tk.Checkbutton(anciens, text="Mettre à jour la page des anciens numéros (ajoute la couverture + le PDF) :",
+                   variable=app.wp_anciens_var).grid(row=0, column=0, columnspan=2, sticky="w")
+    tk.Label(anciens, text="URL de la page :").grid(row=1, column=0, sticky="e", pady=3)
+    tk.Entry(anciens, textvariable=app.wp_anciens_url_var).grid(row=1, column=1, sticky="ew", padx=5, pady=3)
+    tk.Label(anciens, text="Statut :").grid(row=2, column=0, sticky="e")
+    ar = ttk.Frame(anciens)
+    ar.grid(row=2, column=1, sticky="w", padx=5)
+    tk.Radiobutton(ar, text="Publié", variable=app.wp_anciens_status_var, value="publish").pack(side=tk.LEFT)
+    tk.Radiobutton(ar, text="Brouillon", variable=app.wp_anciens_status_var, value="draft").pack(
+        side=tk.LEFT, padx=(15, 0))
+
     tk.Label(frame, justify="left", fg="gray40",
              text="Le contenu de la page est remplacé par l'agenda. « Brouillon » repasse en brouillon une page "
                   "déjà publiée.\nL'article est toujours créé en brouillon ; il utilise le PDF et la photo de couverture "
                   "(section Couverture).\nLes identifiants sont mémorisés en clair dans un fichier local ignoré par git."
-             ).grid(row=6, column=0, columnspan=2, sticky="w", padx=5)
+             ).grid(row=7, column=0, columnspan=2, sticky="w", padx=5)
 
     ui_row['r'] += 1
 
 
 def collect_wordpress(app) -> tuple[dict | None, dict | None]:
-    """Valide la saisie, mémorise les identifiants ; renvoie (agenda, article), None si non coché.
+    """Valide la saisie, mémorise les identifiants ; renvoie (agenda, numéro), None si non coché.
 
     Lève une exception avec un message lisible si la saisie est invalide.
     """
     site_url, page_id = wp.parse_page_url(app.wp_url_var.get())
     cfg = wp.WordPressConfig(site_url, app.wp_user_var.get().strip(), app.wp_password_var.get().strip(), page_id)
     cfg.validate()
-    article = None
-    if app.wp_article_var.get():
+    issue = None
+    if app.wp_article_var.get() or app.wp_anciens_var.get():
         number = app.wp_number_var.get().strip()
         if not number.isdigit() or int(number) <= 0:
             raise ValueError("Le numéro du Bidul doit être un nombre (ex. 319).")
         cover = app.cover_var.get().strip()
         if not cover or not os.path.isfile(cover):
-            raise ValueError("L'article nécessite la photo de couverture (section Couverture).")
-        article = {"cfg": cfg, "number": int(number)}
+            raise ValueError("L'article / les anciens numéros nécessitent la photo de couverture (section Couverture).")
+        anciens = None
+        if app.wp_anciens_var.get():
+            parse_page_ref(app.wp_anciens_url_var.get())  # valide l'URL
+            anciens = {"url": app.wp_anciens_url_var.get().strip(), "status": app.wp_anciens_status_var.get()}
+        issue = {"cfg": cfg, "number": int(number), "article": app.wp_article_var.get(), "anciens": anciens}
     try:
         wp.save_config(cfg)
     except OSError as e:
         log.warning("Identifiants WordPress non mémorisés : %s", e)
     agenda = {"cfg": cfg, "status": app.wp_status_var.get()} if app.wp_publish_var.get() else None
-    return agenda, article
+    return agenda, issue

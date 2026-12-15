@@ -13,12 +13,17 @@
     crée l'article `le-bidul-de-<mois>-<année>-<numéro>` (titre « Le Bidul de décembre 2026 #319 ») toujours en
     brouillon, avec le PDF (téléversé sous le nom `2026-12 Bidul-319.pdf`) et la photo de couverture saisie
     (JPEG ≤ 2000 px). Relancer met à jour le brouillon existant ; un article déjà publié n'est jamais modifié
+*   Case « Mettre à jour la page des anciens numéros » (statut Publié par défaut, ou Brouillon) : ajoute
+    à la fin de la galerie de https://www.lebidul.com/les-anciens-numeros/ la couverture du numéro avec son lien
+    « Lire le PDF » (utilise le N° du Bidul, le PDF et la photo de couverture). Un numéro déjà présent n'est pas
+    ajouté deux fois, le reste de la page n'est pas touché, et le contenu précédent est sauvegardé dans
+    `publisher/output/wordpress_backups/`. Les médias sont téléversés une seule fois même avec l'article
 *   Identifiants stockés dans `publisher/wordpress_credentials.json`, ignoré par git
 *   Erreurs expliquées : identifiants refusés (401, Wordfence / Solid Security), droits insuffisants (403),
     page introuvable, site injoignable, et contenu filtré (compte sans `unfiltered_html`, `<script>` supprimé)
 *   Prérequis côté WordPress : mots de passe d'application activés (Wordfence) et API REST ouverte
     aux utilisateurs connectés (Solid Security)
-*   Code : `publisher/wordpress.py`, `leTruc/wordpress_panel.py`, tests dans `publisher/tests/`
+*   Code : `publisher/wordpress*.py`, `leTruc/wordpress_panel.py`, tests dans `publisher/tests/`
 
 ---
 
