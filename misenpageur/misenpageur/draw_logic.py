@@ -28,7 +28,7 @@ from .textflow import (
     _is_event, _is_image, _is_subfestival, _is_subevent, _mk_style_for_kind, _mk_text_for_kind,
     configure_inline_images, configure_bidul_label, measure_used_height
 )
-from .fontfit import find_best_font_size, find_best_leading_stretch
+from .fontfit import find_best_font_size, find_best_leading_stretch, resolve_leading_stretch
 from .image_builder import generate_story_images
 from .utils import mm_to_pt
 
@@ -670,29 +670,39 @@ def draw_document(c, project_root: str, cfg: Config, layout: Layout, config_path
 
         # Étirement de l'interligne (<= leading_stretch_max) pour consommer la place restante.
         # Seul l'interligne est étendu ; les espacements (pt) restent identiques.
-        if getattr(cfg, 'leading_stretch_enabled', True) and getattr(cfg, 'leading_stretch_max', 0.0) > 0:
-            def _fits_stretch(k: float) -> bool:
-                lr = cfg.leading_ratio * k
-                style_k = paragraph_style(cfg.font_name, best_fs, lr)
-                spacing_k = SpacingPolicy(spacing_cfg, style_k.leading)
-                _, tot_k = _simulate_allocation_at_fs(c, S, order_fs, paras, cfg.font_name, best_fs, lr,
-                                                      cfg.inner_padding, spacing_k, bullet_cfg, date_box, date_style,
-                                                      split_min_gain_ratio=cfg.split_min_gain_ratio)
-                return tot_k >= len(paras)
-            leading_stretch = find_best_leading_stretch(_fits_stretch, cfg.leading_stretch_max)
-            log.info(f"Étirement de l'interligne : x{leading_stretch:.4f}")
+        def _fits_stretch(k: float) -> bool:
+            lr = cfg.leading_ratio * k
+            style_k = paragraph_style(cfg.font_name, best_fs, lr)
+            spacing_k = SpacingPolicy(spacing_cfg, style_k.leading)
+            _, tot_k = _simulate_allocation_at_fs(c, S, order_fs, paras, cfg.font_name, best_fs, lr,
+                                                  cfg.inner_padding, spacing_k, bullet_cfg, date_box, date_style,
+                                                  split_min_gain_ratio=cfg.split_min_gain_ratio)
+            return tot_k >= len(paras)
+        leading_stretch = resolve_leading_stretch(cfg, False, _fits_stretch)
+        log.info(f"Étirement de l'interligne : x{leading_stretch:.4f}")
+
+    def _plan_pages_1_2(lr: float):
+        sp = SpacingPolicy(spacing_cfg, paragraph_style(cfg.font_name, best_fs, lr).leading)
+        r2 = plan_pair_with_split(
+            c, S["S5"], S["S6"], "S5", "S6", paras, cfg.font_name, best_fs, lr, cfg.inner_padding,
+            cfg.split_min_gain_ratio, sp, bullet_cfg, date_box, date_style)
+        r1 = plan_pair_with_split(
+            c, S["S3"], S["S4"], "S3", "S4", r2[4], cfg.font_name, best_fs, lr, cfg.inner_padding,
+            cfg.split_min_gain_ratio, sp, bullet_cfg, date_box, date_style)
+        return sp, r2, r1
 
     lr_main = cfg.leading_ratio * leading_stretch
+    spacing_policy, (s5_full, s5_tail, s6_prelude, s6_full, rest_after_p2), \
+        (s3_full, s3_tail, s4_prelude, s4_full, rest_after_p1) = _plan_pages_1_2(lr_main)
+    if leading_stretch > 1.0 and rest_after_p1:
+        # Filet de sécurité : le facteur a été choisi par simulation, le vrai plan laisse du contenu.
+        log.warning(f"Étirement x{leading_stretch:.4f} rejeté : {len(rest_after_p1)} paragraphe(s) non placé(s) ; "
+                    "retour à l'interligne normal.")
+        leading_stretch = 1.0
+        lr_main = cfg.leading_ratio
+        spacing_policy, (s5_full, s5_tail, s6_prelude, s6_full, rest_after_p2), \
+            (s3_full, s3_tail, s4_prelude, s4_full, rest_after_p1) = _plan_pages_1_2(lr_main)
     report["leading_stretch"] = leading_stretch
-    spacing_policy = SpacingPolicy(spacing_cfg, paragraph_style(cfg.font_name, best_fs, lr_main).leading)
-    s5_full, s5_tail, s6_prelude, s6_full, rest_after_p2 = plan_pair_with_split(
-        c, S["S5"], S["S6"], "S5", "S6", paras, cfg.font_name, best_fs, lr_main, cfg.inner_padding,
-        cfg.split_min_gain_ratio, spacing_policy, bullet_cfg, date_box, date_style
-    )
-    s3_full, s3_tail, s4_prelude, s4_full, rest_after_p1 = plan_pair_with_split(
-        c, S["S3"], S["S4"], "S3", "S4", rest_after_p2, cfg.font_name, best_fs, lr_main, cfg.inner_padding,
-        cfg.split_min_gain_ratio, spacing_policy, bullet_cfg, date_box, date_style
-    )
     report["unused_paragraphs"] = len(rest_after_p1)
     report["font_size_main"] = best_fs
 

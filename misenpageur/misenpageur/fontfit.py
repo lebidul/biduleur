@@ -36,13 +36,17 @@ def find_best_font_size(
             cache[key] = bool(fits(key))
         return cache[key]
 
+    def rd(fs: float) -> float:
+        # Valeur exactement identique à celle transmise à `fits` (voir `ok`).
+        return round(fs, 4)
+
     epsilon = max(1e-4, float(epsilon))
     best = lo
     a, b = lo, hi
     for _ in range(max_iter):
         mid = (a + b) / 2.0
         if ok(mid):
-            best, a = mid, mid
+            best, a = rd(mid), mid
         else:
             b = mid
         if abs(b - a) < epsilon:
@@ -56,8 +60,8 @@ def find_best_font_size(
             fs = base + k * scan_step
             if fs > hi:
                 break
-            if fs > best and ok(fs):
-                best = fs
+            if rd(fs) > best and ok(fs):
+                best = rd(fs)
         # Raffinement local au-dessus du meilleur point trouvé.
         if best > base:
             a, b = best, min(hi, best + scan_step)
@@ -66,7 +70,7 @@ def find_best_font_size(
                     break
                 mid = (a + b) / 2.0
                 if ok(mid):
-                    best, a = mid, mid
+                    best, a = rd(mid), mid
                 else:
                     b = mid
     return best
@@ -90,3 +94,19 @@ def find_best_leading_stretch(
         if f > 1.0 and fits(f):
             return f
     return 1.0
+
+
+def resolve_leading_stretch(cfg, forced: bool, simulate: Callable[[float], bool]) -> float:
+    """Facteur d'étirement de l'interligne à appliquer (1.0 = aucun).
+
+    Jamais d'étirement en mode taille forcée ni si désactivé / max <= 0.
+    `simulate(k)` indique si tout tient avec l'interligne multiplié par k.
+    """
+    if forced:
+        return 1.0
+    if not getattr(cfg, 'leading_stretch_enabled', True):
+        return 1.0
+    max_stretch = getattr(cfg, 'leading_stretch_max', 0.0)
+    if max_stretch <= 0:
+        return 1.0
+    return find_best_leading_stretch(simulate, max_stretch)

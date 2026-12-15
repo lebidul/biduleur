@@ -61,3 +61,41 @@ def test_stretch_non_monotone_and_deterministic():
     g = lambda k: k <= 1.02 or k == 1.045
     assert find_best_leading_stretch(g, 0.05) == 1.045
     assert find_best_leading_stretch(g, 0.05) == find_best_leading_stretch(g, 0.05)
+
+
+def test_returned_value_is_exactly_a_true_call():
+    calls = []
+
+    def pred(fs):
+        calls.append((fs, fs <= 7.31234))
+        return fs <= 7.31234
+
+    best = find_best_font_size(pred, 5, 30)
+    assert best in {v for v, ok in calls if ok}
+    assert best == round(best, 4)
+
+
+def test_nonsmooth_boundary_returned_value_was_tested():
+    # Ne tient que pour des valeurs arrondies à 4 décimales <= seuil (valeur exacte non lissée).
+    calls = []
+
+    def pred(fs):
+        calls.append(fs)
+        return fs == round(fs, 4) and fs <= 7.1234
+
+    best = find_best_font_size(pred, 5, 30, epsilon=0.0001, scan_range=0.1, scan_step=0.013)
+    assert best in calls and pred(best)
+
+
+def test_resolve_leading_stretch_forced_never_stretches():
+    from types import SimpleNamespace
+    from misenpageur.misenpageur.fontfit import resolve_leading_stretch
+    cfg = SimpleNamespace(leading_stretch_enabled=True, leading_stretch_max=0.05)
+    called = []
+    sim = lambda k: called.append(k) or True  # noqa: E731
+    assert resolve_leading_stretch(cfg, True, sim) == 1.0 and not called
+    assert resolve_leading_stretch(cfg, False, sim) == 1.05
+    cfg.leading_stretch_enabled = False
+    assert resolve_leading_stretch(cfg, False, sim) == 1.0
+    cfg.leading_stretch_enabled, cfg.leading_stretch_max = True, 0.0
+    assert resolve_leading_stretch(cfg, False, sim) == 1.0

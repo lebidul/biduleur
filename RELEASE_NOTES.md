@@ -13,6 +13,14 @@
 *   Une fois la taille de police choisie (mode auto uniquement), l'interligne peut être étiré jusqu'à +5 % (`leading_stretch_max`, désactivable via `leading_stretch_enabled: false`) pour absorber la place restante en bas des colonnes ; seul l'interligne change, les espacements restent identiques. Diagnostic : `report["leading_stretch"]`.
 *   Correctif : le cache de styles de paragraphe (`_STYLE_CACHE`) ignorait l'interligne et pouvait fausser les simulations successives à interligne différent.
 
+*   Auto-fit plus fin : précision de la bissection 0,1 → 0,005 pt, puis balayage vers le haut pour récupérer une taille plus grande malgré la non-monotonie (clés `font_fit_epsilon`, `font_fit_scan_range`, `font_fit_scan_step`). La taille retournée est exactement une valeur testée par la simulation.
+*   Filet de sécurité : si le vrai plan laisse des paragraphes non placés avec l'étirement, retour à l'interligne normal (`leading_stretch` = 1.0, avertissement dans le log).
+
+## 🖼 Divers
+*   Stories Instagram : correctif quand `cover_image` est vide (`image_builder`).
+*   Logo des Arts Services dans l'en-tête de l'interface.
+*   Titre du poster sans accents (police sans accents).
+
 ## 🧹 Retrait de Tkinter
 *   Suppression de l'ancienne interface Tkinter (`leTruc/app.py`, `widgets.py`, `callbacks.py`, `tooltips.py`, `victory.py`, `wordpress_panel.py`, `menu.py`, `main.py`) et de la dépendance `tkinterdnd2`.
 *   `leTruc/_helpers.py` n'importe plus `tkinter`.

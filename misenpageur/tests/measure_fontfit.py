@@ -41,6 +41,20 @@ def run(xlsx, out_dir, forced=None, kv=None):
     return rep, time.time() - t, pdf, len(paras)
 
 
+def _parse_kv(item):
+    """'cle=valeur' -> (cle, valeur typée : bool / int / float / str)."""
+    key, _, raw = item.partition("=")
+    low = raw.strip().lower()
+    if low in ("true", "false"):
+        return key, low == "true"
+    for conv in (int, float):
+        try:
+            return key, conv(raw)
+        except ValueError:
+            pass
+    return key, raw
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("files", nargs="+")
@@ -51,7 +65,7 @@ if __name__ == "__main__":
     logging.disable(logging.CRITICAL)
     os.makedirs(a.out, exist_ok=True)
     for f in a.files:
-        rep, dt, pdf, n = run(f, a.out, a.forced, dict(x.split("=") and (x.split("=")[0], float(x.split("=")[1])) for x in a.set))
+        rep, dt, pdf, n = run(f, a.out, a.forced, dict(_parse_kv(x) for x in a.set))
         sl = rep.get("fit_slack_lines", {})
         print(f"{os.path.basename(f)[:40]:40s} n={n:4d} fs={rep.get('font_size_main'):.3f} "
               f"unused={rep.get('unused_paragraphs')} stretch={rep.get('leading_stretch')} slack_lines="
