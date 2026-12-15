@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Le Truc</title>
+<style>
+  :root {
+    --accent: #2b6cb0;
+    --accent-dark: #22508a;
+    --accent-contrast: #ffffff;
+    --warning: #a4400f;
+    --bg: #eef2f7;
+    --card: #ffffff;
+    --panel-bg: #f6f6f6;
+    --border: #cbd5e0;
+    --text: #1a202c;
+    --muted: #4a5568;
+    --drop-border: #888;
+    --drop-text: #666;
+    --button-bg: #ffffff;
+  }
+  [data-theme="dark"] {
+    --accent: #63b3ed;
+    --accent-dark: #4a90d9;
+    --accent-contrast: #1a202c;
+    --warning: #fc8181;
+    --bg: #1e2227;
+    --card: #272c33;
+    --panel-bg: #22262c;
+    --border: #3a4049;
+    --text: #e4e7eb;
+    --muted: #a0aec0;
+    --drop-border: #5a616b;
+    --drop-text: #a0aec0;
+    --button-bg: #2f353d;
+  }
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: var(--bg); color: var(--text); }
+  h1 { font-size: 20px; color: var(--accent); border-bottom: 3px solid var(--accent); padding-bottom: 6px; }
+  fieldset { margin-bottom: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); padding: 10px 14px; box-shadow: 0 1px 3px rgba(16,42,67,.06); }
+  legend { color: var(--accent-dark); font-weight: 600; }
+  #drop, #drop2 { border: 2px dashed var(--drop-border); border-radius: 8px; padding: 24px; text-align: center; color: var(--drop-text); cursor: pointer; transition: border-color .15s, color .15s; }
+  #drop:hover, #drop2:hover { border-color: var(--accent); color: var(--accent); }
+  #drop.over, #drop2.over { border-color: var(--accent); color: var(--accent); }
+  button { padding: 6px 14px; border: 1px solid var(--border); border-radius: 4px; background: var(--button-bg); color: var(--text); cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  #header { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 3px solid var(--accent); padding-bottom: 6px; margin-bottom: 12px; }
+  #header h1 { border-bottom: none; padding-bottom: 0; margin: 0; }
+  #theme-toggle { font-size: 16px; line-height: 1; padding: 4px 10px; }
+  main { max-width: 900px; margin: 0 auto; }
+  .row { display: flex; gap: 8px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
+  .row label.grow { flex: 1; }
+  input[type=text], input[type=number], select, textarea { background: var(--panel-bg); color: var(--text);
+    border: 1px solid var(--border); border-radius: 4px; padding: 5px 8px; }
+  input[type=text].wide, textarea { flex: 1; min-width: 200px; }
+  .ok { color: #48bb78; } .err { color: var(--warning); }
+  .hint { color: var(--muted); font-size: 12px; }
+  .invalid { border-color: var(--warning) !important; }
+  details.block > summary { cursor: pointer; font-weight: 600; color: var(--accent-dark); }
+  .tag { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 8px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div id="header">
+    <h1>Le Truc <span id="version" class="tag"></span> — Crée ton Bidul</h1>
+    <div>
+      <button id="btn-advanced">⚙ Réglages avancés</button>
+      <button id="theme-toggle" title="Thème clair / sombre">☀</button>
+    </div>
+  </div>
+
+  <fieldset id="step1">
+    <legend>① Votre fichier</legend>
+    <div id="drop">Glissez le tableau du mois ici (Excel ou CSV) — ou cliquez pour le choisir</div>
+    <div id="input-status" class="hint"></div>
+    <div class="row">
+      <label><input type="checkbox" data-key="summer_mode"> 🌞 Mode Bidul d'été (fusionne 2 fichiers)</label>
+    </div>
+    <div id="summer-extra" class="hidden">
+      <div id="drop2">Glissez le 2ᵉ fichier ici — ou cliquez pour le choisir</div>
+      <div id="input2-status" class="hint"></div>
+      <div class="row"><label>Séparation des mois :
+        <select data-key="summer_separator_style">
+          <option value="banner">Gros bandeau MOIS</option>
+          <option value="inline">Mois ajouté à chaque date</option></select></label></div>
+    </div>
+  </fieldset>
+
+  <!-- ② et ③ : Tâches 6 et 7 -->
+  <div id="step2-anchor"></div>
+  <div id="step3-anchor"></div>
+</main>
+<!-- panneau avancé : Tâche 8 -->
+<script>
+const S = { schema: [], defaults: {}, values: {}, fonts: [], abbreviations: {} };
+const api = () => window.pywebview.api;
+
+function bind(root) {
+  root.querySelectorAll('[data-key]').forEach(el => {
+    const k = el.dataset.key;
+    const isBool = el.type === 'checkbox';
+    if (k in S.values) { if (isBool) el.checked = !!S.values[k]; else el.value = S.values[k] ?? ''; }
+    el.addEventListener(isBool || el.tagName === 'SELECT' ? 'change' : 'input', () => {
+      S.values[k] = isBool ? el.checked : el.value;
+      el.classList.remove('invalid');
+      onValueChanged(k);
+    });
+  });
+}
+function setValue(k, v) {          // modifie une valeur et met à jour les éléments liés
+  S.values[k] = v;
+  document.querySelectorAll(`[data-key="${k}"]`).forEach(el => {
+    if (el.type === 'checkbox') el.checked = !!v; else el.value = v ?? '';
+  });
+  onValueChanged(k);
+}
+let pathsAuto = true;               // les sorties suivent le fichier d'entrée tant que l'utilisateur n'y touche pas
+function onValueChanged(k) {
+  if (k === 'summer_mode') document.getElementById('summer-extra').classList.toggle('hidden', !S.values.summer_mode);
+  if (typeof refreshVisibility === 'function') refreshVisibility();
+}
+
+async function setInput(zone, path) {
+  const key = zone === 'drop2' ? 'input_file_2' : 'input_file';
+  setValue(key, path);
+  const st = document.getElementById(zone === 'drop2' ? 'input2-status' : 'input-status');
+  st.textContent = 'Vérification…'; st.className = 'hint';
+  const r = await api().check_input(path);
+  const name = path.split(/[\\/]/).pop();
+  st.textContent = r.ok ? `✔ ${name} — ${r.message}` : `✖ ${r.message}`;
+  st.className = r.ok ? 'ok' : 'err';
+  if (zone === 'drop' && r.ok && pathsAuto) {
+    const d = await api().derive_paths(path);
+    for (const [k, v] of Object.entries(d)) setValue(k, v);
+  }
+}
+window.onFilesDropped = (zone, paths) => setInput(zone, paths[0]);
+
+function wireDrop(zoneId) {
+  const el = document.getElementById(zoneId);
+  el.addEventListener('click', async () => { const p = await api().choose_file('input'); if (p) setInput(zoneId, p); });
+  el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('over'); });
+  el.addEventListener('dragleave', () => el.classList.remove('over'));
+  el.addEventListener('drop', () => el.classList.remove('over'));
+}
+
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  document.getElementById('theme-toggle').textContent = t === 'dark' ? '☀' : '🌙';
+}
+
+window.addEventListener('pywebviewready', async () => {
+  const st = await api().get_state();
+  S.schema = st.schema; S.defaults = st.defaults; S.values = { ...st.defaults };
+  S.fonts = st.fonts; S.abbreviations = st.abbreviations; S.groups = st.groups;
+  document.getElementById('version').textContent = 'v' + st.version;
+  setTheme(st.theme);
+  document.getElementById('theme-toggle').onclick = () => {
+    const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    setTheme(t); api().set_theme(t);
+  };
+  wireDrop('drop'); wireDrop('drop2');
+  bind(document);
+  if (typeof initStep2 === 'function') initStep2();
+  if (typeof initAdvanced === 'function') initAdvanced();
+});
+</script>
+</body>
+</html>

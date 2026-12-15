@@ -1,0 +1,141 @@
+# leTruc/web/app.py
+"""Fenêtre pywebview de Le Truc : classe Api (appelée depuis le JS) et point d'entrée main()."""
+import json
+import logging
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+from . import schema, service, settings
+from .errors import explain_error
+from .inputcheck import check_input_file
+
+log = logging.getLogger(__name__)
+_WEB = Path(__file__).parent / "index.html"
+_INPUT_EXTS = {".xlsx", ".xls", ".csv"}
+_VERSION = "1.10.0"
+
+
+def _window():
+    import webview
+    return webview.windows[0]
+
+
+def _js(call: str, *args) -> None:
+    """Appelle une fonction globale de la page (sûr depuis n'importe quel thread)."""
+    try:
+        _window().evaluate_js(f"window.{call}(" + ", ".join(json.dumps(a) for a in args) + ")")
+    except Exception:
+        log.exception("evaluate_js(%s) a échoué", call)
+
+
+class Api:
+    """Méthodes appelées depuis le JS (window.pywebview.api.*)."""
+
+    def __init__(self):
+        self._run = service.RunManager()
+        self._last_kwargs: dict = {}
+
+    # ---- état initial ----
+    def get_state(self) -> dict:
+        try:
+            from leTruc._helpers import _load_cfg_defaults
+            cfg_defaults = _load_cfg_defaults()
+        except Exception:
+            log.exception("Défauts de config.yml illisibles")
+            cfg_defaults = {}
+        try:
+            from misenpageur.misenpageur.font_discovery import get_available_font_names
+            fonts = list(get_available_font_names())
+        except Exception:
+            fonts = []
+        if not fonts:
+            fonts = ["Arial", "Arial Narrow", "Courier New", "Helvetica", "Times New Roman"]
+        try:
+            from misenpageur.misenpageur.abbreviations import get_default_abbreviations
+            abbreviations = {k: {"description": v.get("description", k), "enabled": bool(v.get("enabled", False))}
+                             for k, v in get_default_abbreviations().items() if isinstance(v, dict)}
+        except Exception:
+            abbreviations = {}
+        return {"version": _VERSION, "schema": schema.schema_for_js(), "groups": schema.GROUPS,
+                "defaults": schema.build_defaults(cfg_defaults), "theme": settings.load_theme(),
+                "fonts": fonts, "abbreviations": abbreviations}
+
+    def set_theme(self, theme: str) -> None:
+        settings.save_theme(theme)
+
+    # ---- fichier d'entrée ----
+    def check_input(self, path: str) -> dict:
+        r = check_input_file(path)
+        return {"ok": r.ok, "message": r.message, "event_count": r.event_count}
+
+    def derive_paths(self, input_file: str) -> dict:
+        return service.derive_paths(input_file)
+
+    # ---- dialogues natifs ----
+    def choose_file(self, kind: str = "any") -> str | None:
+        import webview
+        types = {"input": ("Tableaux (*.xlsx;*.xls;*.csv)",), "image": ("Images (*.png;*.jpg;*.jpeg)",),
+                 "svg": ("SVG (*.svg)",), "any": ("Tous les fichiers (*.*)",)}[kind if kind in
+                                                                               ("input", "image", "svg") else "any"]
+        res = _window().create_file_dialog(webview.OPEN_DIALOG, file_types=types)
+        return res[0] if res else None
+
+    def choose_dir(self) -> str | None:
+        import webview
+        res = _window().create_file_dialog(webview.FOLDER_DIALOG)
+        return res[0] if res else None
+
+    def choose_save(self, default_name: str = "") -> str | None:
+        import webview
+        res = _window().create_file_dialog(webview.SAVE_DIALOG, save_filename=default_name)
+        if not res:
+            return None
+        return res if isinstance(res, str) else res[0]
+
+    def open_path(self, path: str) -> None:
+        if not path or not os.path.exists(path):
+            return
+        if sys.platform.startswith("win"):
+            os.startfile(path)  # noqa: S606 - chemin choisi par l'utilisateur / produit par le pipeline
+        else:
+            subprocess.Popen(["xdg-open", path])
+
+
+def _dropped_paths(event: dict) -> list[str]:
+    files = (event or {}).get("dataTransfer", {}).get("files", []) or []
+    return [f["pywebviewFullPath"] for f in files
+            if f.get("pywebviewFullPath") and Path(f["pywebviewFullPath"]).suffix.lower() in _INPUT_EXTS]
+
+
+def main() -> int:
+    try:
+        import webview
+    except ImportError:
+        print("pywebview n'est pas installé : pip install pywebview", file=sys.stderr)
+        return 1
+    api = Api()
+    window = webview.create_window("Le Truc", str(_WEB), js_api=api, width=1000, height=820)
+
+    def _wire_drop(*_):
+        from webview.dom import DOMEventHandler
+        for zone in ("drop", "drop2"):
+            el = window.dom.get_element("#" + zone)
+            if el is None:
+                continue
+
+            def handler(event, zone=zone):
+                paths = _dropped_paths(event)
+                if paths:
+                    _js("onFilesDropped", zone, paths)
+
+            el.on("drop", DOMEventHandler(handler, prevent_default=True))
+
+    window.events.loaded += _wire_drop
+    webview.start()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
