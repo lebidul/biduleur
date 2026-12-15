@@ -261,6 +261,7 @@ def run_pipeline(
         inline_images_margin: float = 1.0,
         inline_images_auto_scale: bool = False,
         wordpress_publish: dict | None = None,  # v1.10.0 : {'cfg': WordPressConfig, 'status': 'publish'|'draft'}
+        wordpress_article: dict | None = None,  # v1.10.0 : {'cfg': WordPressConfig, 'number': int}
         date_grouping_enabled: bool = False,
         festival_in_date_header: bool = False,
         summer_mode: bool = False,
@@ -595,6 +596,22 @@ def run_pipeline(
             # Restaurer le logos_svg_file original
             cfg.logos_svg_file = original_logos_svg
 
+        # v1.10.0 : brouillon de l'article du Bidul du mois (PDF + couverture), un échec n'est pas bloquant
+        article_line = ""
+        if wordpress_article:
+            from publisher import wordpress as wp
+            from publisher.wordpress_article import create_bidul_draft
+            from biduleur.agenda_table import _year_month
+            status_queue.put(('status', "Création du brouillon de l'article sur WordPress...", None))
+            art_cfg = wordpress_article['cfg']
+            try:
+                year, month = _year_month(input_file)
+                res = create_bidul_draft(art_cfg, year, month, wordpress_article['number'], out_pdf, cover_image)
+                article_line = f"  - WordPress, article en brouillon : {res.link}"
+            except (wp.WordPressError, ValueError) as e:
+                logging.getLogger(__name__).error("Brouillon d'article WordPress échoué : %s", e)
+                article_line = f"  - ⚠ Article WordPress NON créé : {wp.redact(str(e), art_cfg)}"
+
         status_queue.put(('status', "Finalisation...", None))
 
         summary_lines = [
@@ -604,6 +621,7 @@ def run_pipeline(
             if out_html: summary_lines.append(f"  - HTML: {out_html}")
             if out_agenda_html: summary_lines.append(f"  - HTML (Agenda): {out_agenda_html}")
         if wordpress_line: summary_lines.append(wordpress_line)
+        if article_line: summary_lines.append(article_line)
         if out_pdf: summary_lines.append(f"  - PDF: {out_pdf}")
         if split_pdf_files:
             summary_lines.append(f"  - PDF par page: {len(split_pdf_files)} fichiers")

@@ -299,10 +299,10 @@ class Application(TkinterDnD.Tk):
         validated_args['stories_font_size_val'] = int(self.stories_font_size_var.get().strip())
 
         # v1.10.0 : publication WordPress (case cochée) : valider avant de lancer le traitement
-        if self.wp_publish_var.get():
-            from .wordpress_panel import collect_wordpress_publish
+        if self.wp_publish_var.get() or self.wp_article_var.get():
+            from .wordpress_panel import collect_wordpress
             try:
-                validated_args['wordpress_publish'] = collect_wordpress_publish(self)
+                validated_args['wordpress_publish'], validated_args['wordpress_article'] = collect_wordpress(self)
             except Exception as e:
                 messagebox.showerror("WordPress", str(e))
                 return
@@ -405,6 +405,7 @@ class Application(TkinterDnD.Tk):
             input_file_2=self.input2_var.get().strip(),
             summer_separator_style=self.summer_separator_style_var.get(),
             wordpress_publish=validated_args.get('wordpress_publish'),
+            wordpress_article=validated_args.get('wordpress_article'),
         )
 
     def _check_thread_for_results(self):

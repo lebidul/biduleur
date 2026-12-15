@@ -9,6 +9,10 @@
     dans un bloc « HTML personnalisé » dont le contenu est remplacé
     (un échec de publication est signalé dans le résumé sans bloquer le PDF)
 *   Statut « Publié » par défaut, « Brouillon » au choix (boutons radio)
+*   Case « Création du brouillon de l'article du Bidul du mois » (+ champ N° du Bidul) : après le PDF,
+    crée l'article `le-bidul-de-<mois>-<année>-<numéro>` (titre « Le Bidul de décembre 2026 #319 ») toujours en
+    brouillon, avec le PDF (téléversé sous le nom `2026-12 Bidul-319.pdf`) et la photo de couverture saisie
+    (JPEG ≤ 2000 px). Relancer met à jour le brouillon existant ; un article déjà publié n'est jamais modifié
 *   Identifiants stockés dans `publisher/wordpress_credentials.json`, ignoré par git
 *   Erreurs expliquées : identifiants refusés (401, Wordfence / Solid Security), droits insuffisants (403),
     page introuvable, site injoignable, et contenu filtré (compte sans `unfiltered_html`, `<script>` supprimé)

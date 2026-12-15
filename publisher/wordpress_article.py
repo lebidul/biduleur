@@ -1,0 +1,102 @@
+"""Création du brouillon de l'article « Le Bidul du mois » sur WordPress.
+
+Téléverse le PDF et la photo de couverture dans la médiathèque, puis crée (ou met à jour, tant
+qu'il est en brouillon) l'article ``le-bidul-de-<mois>-<année>-<numéro>``. Toujours en brouillon.
+"""
+from __future__ import annotations
+
+import io
+import logging
+import mimetypes
+import uuid
+from html import escape
+from pathlib import Path
+from urllib.parse import quote
+
+from publisher.wordpress import PublishResult, WordPressConfig, WordPressError, _call
+
+log = logging.getLogger(__name__)
+
+MOIS_TITRE = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",
+              "septembre", "octobre", "novembre", "décembre"]
+MOIS_SLUG = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout",
+             "septembre", "octobre", "novembre", "decembre"]
+COVER_MAX_SIDE = 2000
+
+
+def pdf_upload_name(year: int, month: int, number: int) -> str:
+    return f"{year}-{month:02d} Bidul-{number}.pdf"
+
+
+def article_title(year: int, month: int, number: int) -> str:
+    return f"Le Bidul de {MOIS_TITRE[month - 1]} {year} #{number}"
+
+
+def article_slug(year: int, month: int, number: int) -> str:
+    return f"le-bidul-de-{MOIS_SLUG[month - 1]}-{year}-{number}"
+
+
+def build_content(pdf_id: int, pdf_url: str, pdf_label: str, img_id: int, img_url: str) -> str:
+    """Blocs Gutenberg : fichier PDF à télécharger puis photo de couverture centrée."""
+    anchor = f"wp-block-file--media-{uuid.uuid4()}"
+    pdf_url, img_url, pdf_label = escape(pdf_url), escape(img_url), escape(pdf_label)
+    return (
+        '<!-- wp:group {"layout":{"type":"constrained"}} -->\n<div class="wp-block-group">'
+        f'<!-- wp:file {{"id":{pdf_id},"href":"{pdf_url}","displayPreview":false}} -->\n'
+        f'<div class="wp-block-file"><a id="{anchor}" href="{pdf_url}">{pdf_label}</a>'
+        f'<a href="{pdf_url}" class="wp-block-file__button wp-element-button" download '
+        f'aria-describedby="{anchor}">Télécharger</a></div>\n<!-- /wp:file -->\n\n'
+        f'<!-- wp:image {{"id":{img_id},"sizeSlug":"full","linkDestination":"media","align":"center"}} -->\n'
+        f'<figure class="wp-block-image aligncenter size-full"><a href="{img_url}">'
+        f'<img src="{img_url}" alt="" class="wp-image-{img_id}"/></a></figure>\n<!-- /wp:image --></div>\n'
+        '<!-- /wp:group -->')
+
+
+def _cover_jpeg(path: str) -> bytes:
+    """Couverture en JPEG, côté max 2000 px (évite les fichiers trop lourds pour WordPress)."""
+    from PIL import Image
+    with Image.open(path) as im:
+        im = im.convert("RGB")
+        im.thumbnail((COVER_MAX_SIDE, COVER_MAX_SIDE))
+        buf = io.BytesIO()
+        im.save(buf, "JPEG", quality=88, optimize=True)
+        return buf.getvalue()
+
+
+def _upload(cfg: WordPressConfig, data: bytes, filename: str, mime: str) -> dict:
+    disposition = f"attachment; filename*=UTF-8''{quote(filename)}"
+    media = _call(cfg, "POST", "media", raw=data,
+                  headers={"Content-Disposition": disposition, "Content-Type": mime})
+    if "id" not in media or "source_url" not in media:
+        raise WordPressError("http", "Téléversement : réponse inattendue du site.")
+    return media
+
+
+def create_bidul_draft(cfg: WordPressConfig, year: int, month: int, number: int,
+                       pdf_path: str, cover_path: str) -> PublishResult:
+    """Crée (ou met à jour s'il est encore en brouillon) l'article du Bidul du mois, en brouillon."""
+    cfg.validate()
+    if not 1 <= month <= 12 or number <= 0:
+        raise WordPressError("config", "Mois ou numéro du Bidul invalide.")
+    for label, path in (("PDF", pdf_path), ("Photo de couverture", cover_path)):
+        if not path or not Path(path).is_file():
+            raise WordPressError("config", f"{label} introuvable : {path!r}")
+
+    slug = article_slug(year, month, number)
+    existing = _call(cfg, "GET", "posts", query=f"?slug={slug}&status=any&context=edit&_fields=id,status")
+    if existing and existing[0].get("status") != "draft":
+        raise WordPressError("config", f"L'article « {slug} » existe déjà et n'est plus en brouillon "
+                                       f"(statut {existing[0].get('status')}) : il n'a pas été modifié.")
+
+    pdf_name = pdf_upload_name(year, month, number)
+    pdf = _upload(cfg, Path(pdf_path).read_bytes(), pdf_name,
+                  mimetypes.guess_type(pdf_name)[0] or "application/pdf")
+    img = _upload(cfg, _cover_jpeg(cover_path), f"Le-Bidul-{number}.jpg", "image/jpeg")
+    content = build_content(int(pdf["id"]), pdf["source_url"], pdf_name[:-4], int(img["id"]), img["source_url"])
+
+    body = {"title": article_title(year, month, number), "slug": slug, "status": "draft", "content": content}
+    log.info("Création du brouillon WordPress : %s", slug)
+    path = f"posts/{int(existing[0]['id'])}" if existing else "posts"
+    post = _call(cfg, "POST", path, body=body)
+    return PublishResult(page_id=int(post.get("id", 0)), status=str(post.get("status", "draft")),
+                         link=str(post.get("link", "")), modified=str(post.get("modified", "")))

@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 """Section « Publication WordPress » : l'agenda HTML est publié par le bouton « Créer le Bidul »."""
 import logging
+import os
 import tkinter as tk
 from tkinter import ttk
 
@@ -19,6 +20,8 @@ def create_wordpress_section(parent, app, ui_row):
     app.wp_user_var = tk.StringVar(value=cfg.username)
     app.wp_password_var = tk.StringVar(value=cfg.app_password)
     app.wp_status_var = tk.StringVar(value="publish")
+    app.wp_article_var = tk.BooleanVar(value=False)
+    app.wp_number_var = tk.StringVar(value="")
 
     frame = ttk.LabelFrame(parent, text="Publication WordPress (agenda HTML)", padding="10")
     frame.grid(row=ui_row['r'], column=0, columnspan=3, sticky="ew", pady=10)
@@ -40,24 +43,42 @@ def create_wordpress_section(parent, app, ui_row):
     tk.Radiobutton(radios, text="Brouillon", variable=app.wp_status_var, value="draft").pack(
         side=tk.LEFT, padx=(15, 0))
 
+    article = ttk.Frame(frame)
+    article.grid(row=5, column=0, columnspan=2, sticky="w", padx=5, pady=(8, 3))
+    tk.Checkbutton(article, text="Création du brouillon de l'article du Bidul du mois (PDF + couverture)",
+                   variable=app.wp_article_var).pack(side=tk.LEFT)
+    tk.Label(article, text="  N° du Bidul :").pack(side=tk.LEFT)
+    tk.Entry(article, textvariable=app.wp_number_var, width=6).pack(side=tk.LEFT)
+
     tk.Label(frame, justify="left", fg="gray40",
              text="Le contenu de la page est remplacé par l'agenda. « Brouillon » repasse en brouillon une page "
-                  "déjà publiée.\nLes identifiants sont mémorisés en clair dans un fichier local ignoré par git."
-             ).grid(row=5, column=0, columnspan=2, sticky="w", padx=5)
+                  "déjà publiée.\nL'article est toujours créé en brouillon ; il utilise le PDF et la photo de couverture "
+                  "(section Couverture).\nLes identifiants sont mémorisés en clair dans un fichier local ignoré par git."
+             ).grid(row=6, column=0, columnspan=2, sticky="w", padx=5)
 
     ui_row['r'] += 1
 
 
-def collect_wordpress_publish(app) -> dict:
-    """Valide la saisie, mémorise les identifiants et renvoie les paramètres de publication.
+def collect_wordpress(app) -> tuple[dict | None, dict | None]:
+    """Valide la saisie, mémorise les identifiants ; renvoie (agenda, article), None si non coché.
 
-    Lève ``WordPressError`` si la saisie est invalide.
+    Lève une exception avec un message lisible si la saisie est invalide.
     """
     site_url, page_id = wp.parse_page_url(app.wp_url_var.get())
     cfg = wp.WordPressConfig(site_url, app.wp_user_var.get().strip(), app.wp_password_var.get().strip(), page_id)
     cfg.validate()
+    article = None
+    if app.wp_article_var.get():
+        number = app.wp_number_var.get().strip()
+        if not number.isdigit() or int(number) <= 0:
+            raise ValueError("Le numéro du Bidul doit être un nombre (ex. 319).")
+        cover = app.cover_var.get().strip()
+        if not cover or not os.path.isfile(cover):
+            raise ValueError("L'article nécessite la photo de couverture (section Couverture).")
+        article = {"cfg": cfg, "number": int(number)}
     try:
         wp.save_config(cfg)
     except OSError as e:
         log.warning("Identifiants WordPress non mémorisés : %s", e)
-    return {"cfg": cfg, "status": app.wp_status_var.get()}
+    agenda = {"cfg": cfg, "status": app.wp_status_var.get()} if app.wp_publish_var.get() else None
+    return agenda, article

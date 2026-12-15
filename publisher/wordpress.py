@@ -122,16 +122,18 @@ def _was_filtered(sent: str, saved: str) -> bool:
 
 
 # ----------------------------------------------------------------- HTTP
-def _request(cfg: WordPressConfig, method: str, route: str, body: dict | None = None,
-             query: str = "") -> dict:
-    url = f"{cfg.site_url.rstrip('/')}/wp-json/wp/v2/pages/{int(cfg.page_id)}{route}{query}"
+def _call(cfg: WordPressConfig, method: str, path: str, body: dict | None = None, query: str = "",
+          raw: bytes | None = None, headers: dict | None = None) -> dict:
+    """Appel REST ``/wp-json/wp/v2/<path>`` : JSON (``body``) ou octets bruts (``raw``, téléversement)."""
+    url = f"{cfg.site_url.rstrip('/')}/wp-json/wp/v2/{path}{query}"
     token = base64.b64encode(f"{cfg.username}:{cfg.app_password}".encode("utf-8")).decode("ascii")
-    headers = {"Authorization": f"Basic {token}", "User-Agent": _USER_AGENT, "Accept": "application/json"}
-    data = None
+    all_headers = {"Authorization": f"Basic {token}", "User-Agent": _USER_AGENT, "Accept": "application/json"}
+    data = raw
     if body is not None:
         data = json.dumps(body).encode("utf-8")
-        headers["Content-Type"] = "application/json; charset=utf-8"
-    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+        all_headers["Content-Type"] = "application/json; charset=utf-8"
+    all_headers.update(headers or {})
+    req = urllib.request.Request(url, data=data, headers=all_headers, method=method)
     try:
         with urllib.request.urlopen(req, timeout=_TIMEOUT) as resp:
             return json.loads(resp.read().decode("utf-8"))
@@ -143,6 +145,12 @@ def _request(cfg: WordPressConfig, method: str, route: str, body: dict | None = 
     except ValueError:
         raise WordPressError("http", "Réponse inattendue du site (JSON invalide) : "
                                      "l'URL est-elle bien celle du site WordPress ?") from None
+
+
+def _request(cfg: WordPressConfig, method: str, route: str, body: dict | None = None,
+             query: str = "") -> dict:
+    """Appel sur la page de l'agenda (``cfg.page_id``)."""
+    return _call(cfg, method, f"pages/{int(cfg.page_id)}{route}", body=body, query=query)
 
 
 def _map_http_error(e: urllib.error.HTTPError) -> WordPressError:
