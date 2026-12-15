@@ -49,14 +49,14 @@ def create_wordpress_section(parent, app, ui_row):
         side=tk.LEFT, padx=(15, 0))
 
     article = ttk.Frame(frame)
-    article.grid(row=5, column=0, columnspan=2, sticky="w", padx=5, pady=(8, 3))
+    article.grid(row=5, column=0, columnspan=2, sticky="ew", padx=5, pady=(8, 3))
     tk.Checkbutton(article, text="Création du brouillon de l'article du Bidul du mois (PDF + couverture)",
                    variable=app.wp_article_var).pack(side=tk.LEFT)
     tk.Label(article, text="  N° du Bidul :").pack(side=tk.LEFT)
     tk.Entry(article, textvariable=app.wp_number_var, width=6).pack(side=tk.LEFT)
+    tk.Label(article, text="  URL de l'article :").pack(side=tk.LEFT)
+    tk.Entry(article, textvariable=app.wp_article_url_var).pack(side=tk.LEFT, fill=tk.X, expand=True)
 
-    tk.Label(frame, text="URL de l'article :").grid(row=8, column=0, sticky="e", padx=5, pady=3)
-    tk.Entry(frame, textvariable=app.wp_article_url_var).grid(row=8, column=1, sticky="ew", padx=5, pady=3)
     _autofill_article_url(app, cfg.site_url)
 
     anciens = ttk.Frame(frame)
@@ -106,6 +106,7 @@ def _autofill_article_url(app, site_url):
         last["auto"] = auto
         app.wp_article_url_var.set(auto)
 
+    app._wp_auto_url = last
     app.wp_number_var.trace_add("write", refresh)
     app.input_var.trace_add("write", refresh)
 
@@ -142,3 +143,43 @@ def collect_wordpress(app) -> tuple[dict | None, dict | None]:
         log.warning("Identifiants WordPress non mémorisés : %s", e)
     agenda = {"cfg": cfg, "status": app.wp_status_var.get()} if app.wp_publish_var.get() else None
     return agenda, issue
+
+
+# ------------------------------------------------- import / export de la config
+def wordpress_to_dict(app) -> dict:
+    """Options WordPress pour l'export de config (sans identifiant ni mot de passe : fichier local dédié)."""
+    auto = getattr(app, "_wp_auto_url", {}).get("auto", "")
+    url = app.wp_article_url_var.get().strip()
+    return {
+        "publish": app.wp_publish_var.get(),
+        "page_url": app.wp_url_var.get().strip(),
+        "status": app.wp_status_var.get(),
+        "article": app.wp_article_var.get(),
+        "number": app.wp_number_var.get().strip(),
+        "article_url": "" if url == auto else url,  # vide = convention
+        "anciens": app.wp_anciens_var.get(),
+        "anciens_url": app.wp_anciens_url_var.get().strip(),
+        "anciens_status": app.wp_anciens_status_var.get(),
+    }
+
+
+def apply_wordpress_dict(app, d: dict | None) -> None:
+    """Applique les options WordPress d'une config importée (clés absentes : valeur actuelle conservée)."""
+    if not isinstance(d, dict) or not hasattr(app, "wp_publish_var"):
+        return
+
+    def _set(var, key, cast=lambda v: v):
+        if key in d and d[key] is not None:
+            var.set(cast(d[key]))
+
+    _set(app.wp_publish_var, "publish", bool)
+    _set(app.wp_url_var, "page_url")
+    _set(app.wp_status_var, "status")
+    _set(app.wp_article_var, "article", bool)
+    app.wp_article_url_var.set("")  # repart de la convention, puis surcharge éventuelle
+    _set(app.wp_number_var, "number", str)
+    if d.get("article_url"):
+        app.wp_article_url_var.set(str(d["article_url"]))
+    _set(app.wp_anciens_var, "anciens", bool)
+    _set(app.wp_anciens_url_var, "anciens_url")
+    _set(app.wp_anciens_status_var, "anciens_status")

@@ -14,6 +14,7 @@
     brouillon, avec le PDF (téléversé sous le nom `2026-12 Bidul-319.pdf`) et la photo de couverture saisie
     (JPEG ≤ 2000 px). Relancer met à jour le brouillon existant ; un article déjà publié n'est jamais modifié
     Champ « URL de l'article » pré-rempli selon la convention (modifiable : permet de tester avec un autre slug).
+*   Les options WordPress (cases, statuts, URL de la page, N°, URL de l'article, anciens numéros) sont incluses dans l'export / import de config (`_wordpress`) ; identifiant et mot de passe n'y figurent jamais.
 *   Case « Mettre à jour la page des anciens numéros » (statut Publié par défaut, ou Brouillon) : ajoute
     à la fin de la galerie de https://www.lebidul.com/les-anciens-numeros/ la couverture du numéro avec son lien
     « Lire le PDF » (utilise le N° du Bidul, le PDF et la photo de couverture). Un numéro déjà présent n'est pas

@@ -945,6 +945,11 @@ def save_current_config_from_app(app_instance, dest_path: str) -> None:
     config_data["_summer_mode"] = cfg.summer_mode
     config_data["_input_file_2"] = cfg.input_file_2
     config_data["_summer_separator_style"] = cfg.summer_separator_style
+    try:
+        from .wordpress_panel import wordpress_to_dict
+        config_data["_wordpress"] = wordpress_to_dict(app_instance)
+    except Exception as e:  # ne bloque jamais l'export de la config
+        logging.getLogger(__name__).warning("Options WordPress non exportées : %s", e)
 
     # Créer le dossier parent si besoin
     Path(dest_path).parent.mkdir(parents=True, exist_ok=True)
@@ -1321,6 +1326,10 @@ def load_and_apply_config(app_instance, config_path: str):
         separator_style = getattr(cfg, 'summer_separator_style', 'banner')
     if hasattr(app_instance, 'summer_separator_style_var'):
         app_instance.summer_separator_style_var.set(separator_style)
+
+    # Options de publication WordPress (v1.10.0)
+    from .wordpress_panel import apply_wordpress_dict
+    apply_wordpress_dict(app_instance, raw_data.get('_wordpress'))
 
     # Re-appliquer la visibilité de la 2e zone après mise à jour de summer_mode_var
     if hasattr(app_instance, 'summer_mode_var'):
