@@ -1,3 +1,34 @@
+# Bidul v1.10.0 - Publication de l'agenda directement sur WordPress
+
+## ✨ Nouveautés
+
+### Le Truc : section « Publication WordPress (agenda HTML) »
+*   Case « Publier l'agenda sur WordPress » : la publication se fait avec le bouton « Créer le Bidul »,
+    en même temps que le reste. L'agenda est envoyé sur la page indiquée par son URL d'édition
+    (par défaut la page de l'agenda), via l'API REST (identifiant + mot de passe d'application),
+    dans un bloc « HTML personnalisé » dont le contenu est remplacé
+    (un échec de publication est signalé dans le résumé sans bloquer le PDF)
+*   Statut « Publié » par défaut, « Brouillon » au choix (boutons radio)
+*   Case « Création du brouillon de l'article du Bidul du mois » (+ champ N° du Bidul) : après le PDF,
+    crée l'article `le-bidul-de-<mois>-<année>-<numéro>` (titre « Le Bidul de décembre 2026 #319 ») toujours en
+    brouillon, avec le PDF (téléversé sous le nom `2026-12 Bidul-319.pdf`) et la photo de couverture saisie
+    (JPEG ≤ 2000 px). Relancer met à jour le brouillon existant ; un article déjà publié n'est jamais modifié
+    Champ « URL de l'article » pré-rempli selon la convention (modifiable : permet de tester avec un autre slug).
+*   Les options WordPress (cases, statuts, URL de la page, N°, URL de l'article, anciens numéros) sont incluses dans l'export / import de config (`_wordpress`) ; identifiant et mot de passe n'y figurent jamais.
+*   Case « Mettre à jour la page des anciens numéros » (statut Publié par défaut, ou Brouillon) : ajoute
+    à la fin de la galerie de https://www.lebidul.com/les-anciens-numeros/ la couverture du numéro avec son lien
+    « Lire le PDF » (utilise le N° du Bidul, le PDF et la photo de couverture). Un numéro déjà présent n'est pas
+    ajouté deux fois, le reste de la page n'est pas touché, et le contenu précédent est sauvegardé dans
+    `publisher/output/wordpress_backups/`. Les médias sont téléversés une seule fois même avec l'article
+*   Identifiants stockés dans `publisher/wordpress_credentials.json`, ignoré par git
+*   Erreurs expliquées : identifiants refusés (401, Wordfence / Solid Security), droits insuffisants (403),
+    page introuvable, site injoignable, et contenu filtré (compte sans `unfiltered_html`, `<script>` supprimé)
+*   Prérequis côté WordPress : mots de passe d'application activés (Wordfence) et API REST ouverte
+    aux utilisateurs connectés (Solid Security)
+*   Code : `publisher/wordpress*.py`, `leTruc/wordpress_panel.py`, tests dans `publisher/tests/`
+
+---
+
 # Bidul v1.9.10 - Agenda web : ouverture sur le jour courant
 
 ## ✨ Nouveautés

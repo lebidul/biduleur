@@ -260,6 +260,9 @@ def run_pipeline(
         inline_images_scale: float = 0.85,
         inline_images_margin: float = 1.0,
         inline_images_auto_scale: bool = False,
+        wordpress_publish: dict | None = None,  # v1.10.0 : {'cfg': WordPressConfig, 'status': 'publish'|'draft'}
+        wordpress_issue: dict | None = None,  # v1.10.0 : {'cfg', 'number', 'article': bool, 'anciens': dict|None}
+        wordpress_options: dict | None = None,  # v1.10.0 : état de l'UI WordPress, pour le config.json du debug
         date_grouping_enabled: bool = False,
         festival_in_date_header: bool = False,
         summer_mode: bool = False,
@@ -364,6 +367,19 @@ def run_pipeline(
             return
         with open(out_agenda_html, 'w', encoding='utf-8') as f:
             f.write(wp_html)
+
+        # v1.10.0 : publication WordPress ; un échec n'empêche pas la suite (PDF, etc.)
+        wordpress_line = ""
+        if wordpress_publish:
+            from publisher import wordpress as wp
+            status_queue.put(('status', "Publication de l'agenda sur WordPress...", current_step, None))
+            wp_cfg = wordpress_publish['cfg']
+            try:
+                res = wp.publish_agenda(wp_html, wp_cfg, status=wordpress_publish['status'])
+                wordpress_line = f"  - WordPress ({res.status}) : {res.link}"
+            except wp.WordPressError as e:
+                logging.getLogger(__name__).error("Publication WordPress échouée : %s", e)
+                wordpress_line = f"  - ⚠ WordPress NON publié : {wp.redact(str(e), wp_cfg)}"
 
         html_text = read_text(out_html)
         paras = extract_paragraphs_from_html(html_text)
@@ -581,6 +597,22 @@ def run_pipeline(
             # Restaurer le logos_svg_file original
             cfg.logos_svg_file = original_logos_svg
 
+        # v1.10.0 : article du mois (brouillon) et/ou page « anciens numéros » ; un échec n'est pas bloquant
+        issue_lines: list = []
+        if wordpress_issue:
+            from publisher import wordpress as wp
+            from publisher.wordpress_issue import publish_issue
+            from biduleur.agenda_table import _year_month
+            status_queue.put(('status', "Publication du numéro sur WordPress...", None))
+            issue_cfg = wordpress_issue['cfg']
+            try:
+                year, month = _year_month(input_file)
+                issue_lines = publish_issue(issue_cfg, year, month, wordpress_issue['number'], out_pdf, cover_image,
+                                            wordpress_issue['article'], wordpress_issue['anciens'],
+                                            wordpress_issue.get('slug'))
+            except ValueError as e:
+                issue_lines = [f"  - ⚠ WordPress NON mis à jour : {wp.redact(str(e), issue_cfg)}"]
+
         status_queue.put(('status', "Finalisation...", None))
 
         summary_lines = [
@@ -589,6 +621,8 @@ def run_pipeline(
         if generate_html:
             if out_html: summary_lines.append(f"  - HTML: {out_html}")
             if out_agenda_html: summary_lines.append(f"  - HTML (Agenda): {out_agenda_html}")
+        if wordpress_line: summary_lines.append(wordpress_line)
+        summary_lines.extend(issue_lines)
         if out_pdf: summary_lines.append(f"  - PDF: {out_pdf}")
         if split_pdf_files:
             summary_lines.append(f"  - PDF par page: {len(split_pdf_files)} fichiers")
@@ -648,6 +682,8 @@ def run_pipeline(
                 config_data["_summer_mode"] = summer_mode
                 config_data["_input_file_2"] = input_file_2 or None
                 config_data["_summer_separator_style"] = summer_separator_style
+                if wordpress_options:
+                    config_data["_wordpress"] = wordpress_options
                 with open(config_path, 'w', encoding='utf-8') as f:
                     json.dump(config_data, f, indent=2, default=json_converter, ensure_ascii=False)
             except Exception as e:
@@ -912,6 +948,11 @@ def save_current_config_from_app(app_instance, dest_path: str) -> None:
     config_data["_summer_mode"] = cfg.summer_mode
     config_data["_input_file_2"] = cfg.input_file_2
     config_data["_summer_separator_style"] = cfg.summer_separator_style
+    try:
+        from .wordpress_panel import wordpress_to_dict
+        config_data["_wordpress"] = wordpress_to_dict(app_instance)
+    except Exception as e:  # ne bloque jamais l'export de la config
+        logging.getLogger(__name__).warning("Options WordPress non exportées : %s", e)
 
     # Créer le dossier parent si besoin
     Path(dest_path).parent.mkdir(parents=True, exist_ok=True)
@@ -1288,6 +1329,10 @@ def load_and_apply_config(app_instance, config_path: str):
         separator_style = getattr(cfg, 'summer_separator_style', 'banner')
     if hasattr(app_instance, 'summer_separator_style_var'):
         app_instance.summer_separator_style_var.set(separator_style)
+
+    # Options de publication WordPress (v1.10.0)
+    from .wordpress_panel import apply_wordpress_dict
+    apply_wordpress_dict(app_instance, raw_data.get('_wordpress'))
 
     # Re-appliquer la visibilité de la 2e zone après mise à jour de summer_mode_var
     if hasattr(app_instance, 'summer_mode_var'):
