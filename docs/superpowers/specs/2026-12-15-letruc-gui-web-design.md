@@ -51,7 +51,7 @@ Maquette de référence : `ecran-principal-tapageur-v3.html` (companion visuel d
 - Liens de téléchargement du modèle CSV / XLSX.
 
 **② Options du mois**
-- Couverture : case « Avec couverture », image (aperçu), auteur et URL de l'auteur.
+- Couverture : image (aperçu), auteur et URL de l'auteur. La case « Avec couverture » (cochée par défaut) est dans ⚙ › Mise en page ; décochée, elle masque ces champs.
 - Cucaracha : Rien / Texte / Image ; zone de texte ; mention de la réduction automatique.
 - Titre du poster (obligatoire) ; taille de police Automatique / Forcée (le champ de valeur apparaît si Forcée).
 - Fichiers à créer : **PDF** (toujours, non décochable), **PDF d'impression** (décoché par défaut),
@@ -76,7 +76,7 @@ pour le masquage ; le mode debug garde son effet sur les fichiers intermédiaire
 
 | Onglet | Contenu |
 |---|---|
-| Mise en page | police du corps, taille forcée, icônes « au chapeau » / « 0€ », regroupement par festival, design du poster, transparence du voile ; expert : marge, facteur de sécurité |
+| Mise en page | avec couverture (coché par défaut), police du corps, taille forcée, icônes « au chapeau » / « 0€ », regroupement par festival, design du poster, transparence du voile ; expert : marge, facteur de sécurité |
 | Dates | séparateur, couleur de boîte, police, alignement, gras / italique, couleur, étiquette Bidul ; expert : espacement |
 | Cucaracha | police, taille, mode (fixe / auto) et minimum du texte Cucaracha |
 | Abréviations | cases générées depuis la config, Tout / Rien |
