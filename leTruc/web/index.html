@@ -418,6 +418,7 @@ function setTheme(t) {
 // ---- panneau avancé ----
 const SPECIAL_TABS = { abbr: 'Abréviations' };   // wordpress : ajouté en Tâche 9
 let currentTab = null, expertMode = false;
+const OUT_KEYS = new Set(['out_pdf', 'out_html', 'out_agenda_html', 'out_svg_dir', 'stories_output_dir']);
 
 function renderField(f) {
   const wrap = document.createElement('div');
@@ -450,7 +451,7 @@ function renderField(f) {
         if (f.type === 'dir') p = await api().choose_dir();
         else if (f.type === 'savefile') p = await api().choose_save((S.values[f.key] || '').split(/[\\/]/).pop());
         else p = await api().choose_file(/svg/i.test(f.key) ? 'svg' : (/image|png|cover/i.test(f.key) ? 'image' : 'any'));
-        if (p) { if (f.key.startsWith('out_') || f.key.endsWith('_dir')) pathsAuto = false; setValue(f.key, p); }
+        if (p) { if (OUT_KEYS.has(f.key)) pathsAuto = false; setValue(f.key, p); }
       };
       wrap.appendChild(b);
     }
@@ -544,7 +545,6 @@ function collectExtras() {
 
 // ---- import / export / reset ----
 function applyValues(partial) {
-  if (partial.out_pdf) pathsAuto = false;
   for (const [k, v] of Object.entries(partial)) {
     if (k === 'abbreviations_enabled') {
       for (const [a, on] of Object.entries(v)) {
@@ -554,7 +554,7 @@ function applyValues(partial) {
     } else if (k === 'wordpress') {
       if (typeof applyWordpress === 'function') applyWordpress(v);
     } else if (k in S.defaults && k !== 'input_file' && k !== 'input_file_2') {
-      if (v && (k.startsWith('out_') || k.endsWith('_dir'))) pathsAuto = false;
+      if (v && OUT_KEYS.has(k)) pathsAuto = false;
       setValue(k, v);
     }
   }
