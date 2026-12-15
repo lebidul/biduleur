@@ -48,8 +48,11 @@ def create_wordpress_section(parent, app, ui_row):
     tk.Radiobutton(radios, text="Brouillon", variable=app.wp_status_var, value="draft").pack(
         side=tk.LEFT, padx=(15, 0))
 
+    tk.Label(frame, justify="left", fg="gray40", wraplength=720, text="Le contenu de la page est remplacé par l'agenda. « Brouillon » repasse en brouillon une page déjà publiée.").grid(
+        row=5, column=0, columnspan=2, sticky="w", padx=5)
+
     article = ttk.Frame(frame)
-    article.grid(row=5, column=0, columnspan=2, sticky="ew", padx=5, pady=(8, 3))
+    article.grid(row=6, column=0, columnspan=2, sticky="ew", padx=5, pady=(8, 3))
     tk.Checkbutton(article, text="Création du brouillon de l'article du Bidul du mois (PDF + couverture)",
                    variable=app.wp_article_var).pack(side=tk.LEFT)
     tk.Label(article, text="  N° du Bidul :").pack(side=tk.LEFT)
@@ -59,8 +62,11 @@ def create_wordpress_section(parent, app, ui_row):
 
     _autofill_article_url(app, cfg.site_url)
 
+    tk.Label(frame, justify="left", fg="gray40", wraplength=720, text="Crée l'article en brouillon (jamais publié automatiquement) avec le PDF et la photo de couverture (section Couverture). L'URL est pré-remplie selon la convention ; modifiable, par exemple pour un test.").grid(
+        row=7, column=0, columnspan=2, sticky="w", padx=5)
+
     anciens = ttk.Frame(frame)
-    anciens.grid(row=6, column=0, columnspan=2, sticky="ew", padx=5, pady=(8, 3))
+    anciens.grid(row=8, column=0, columnspan=2, sticky="ew", padx=5, pady=(8, 3))
     anciens.columnconfigure(1, weight=1)
     tk.Checkbutton(anciens, text="Mettre à jour la page des anciens numéros (ajoute la couverture + le PDF) :",
                    variable=app.wp_anciens_var).grid(row=0, column=0, columnspan=2, sticky="w")
@@ -73,11 +79,10 @@ def create_wordpress_section(parent, app, ui_row):
     tk.Radiobutton(ar, text="Brouillon", variable=app.wp_anciens_status_var, value="draft").pack(
         side=tk.LEFT, padx=(15, 0))
 
-    tk.Label(frame, justify="left", fg="gray40",
-             text="Le contenu de la page est remplacé par l'agenda. « Brouillon » repasse en brouillon une page "
-                  "déjà publiée.\nL'article (URL ci-dessous, modifiable) est toujours créé en brouillon ; il utilise le PDF et la photo de couverture "
-                  "(section Couverture).\nLes identifiants sont mémorisés en clair dans un fichier local ignoré par git."
-             ).grid(row=7, column=0, columnspan=2, sticky="w", padx=5)
+    tk.Label(frame, justify="left", fg="gray40", wraplength=720, text="Ajoute la couverture (section Couverture) et le lien « Lire le PDF » à la fin de la galerie, sans toucher au reste de la page ;\nsans effet si ce numéro y figure déjà. Le statut choisi s'applique à toute la page.").grid(
+        row=9, column=0, columnspan=2, sticky="w", padx=5)
+    tk.Label(frame, justify="left", fg="gray40", wraplength=720, text="Identifiant et mot de passe d'application : mémorisés en clair dans un fichier local ignoré par git, jamais exportés avec la config.").grid(
+        row=10, column=0, columnspan=2, sticky="w", padx=5)
 
     ui_row['r'] += 1
 
@@ -107,6 +112,7 @@ def _autofill_article_url(app, site_url):
         app.wp_article_url_var.set(auto)
 
     app._wp_auto_url = last
+    app._wp_refresh_url = refresh
     app.wp_number_var.trace_add("write", refresh)
     app.input_var.trace_add("write", refresh)
 
@@ -116,6 +122,8 @@ def collect_wordpress(app) -> tuple[dict | None, dict | None]:
 
     Lève une exception avec un message lisible si la saisie est invalide.
     """
+    if hasattr(app, "_wp_refresh_url"):
+        app._wp_refresh_url()  # l'URL de l'article est toujours affichée avant l'exécution
     site_url, page_id = wp.parse_page_url(app.wp_url_var.get())
     cfg = wp.WordPressConfig(site_url, app.wp_user_var.get().strip(), app.wp_password_var.get().strip(), page_id)
     cfg.validate()
@@ -183,3 +191,5 @@ def apply_wordpress_dict(app, d: dict | None) -> None:
     _set(app.wp_anciens_var, "anciens", bool)
     _set(app.wp_anciens_url_var, "anciens_url")
     _set(app.wp_anciens_status_var, "anciens_status")
+    if hasattr(app, "_wp_refresh_url"):
+        app._wp_refresh_url()
