@@ -84,11 +84,19 @@ class IssueMedia:
     img_url: str
 
 
+def _multipart(data: bytes, filename: str, mime: str) -> tuple[bytes, str]:
+    """Corps ``multipart/form-data`` (champ « file »), comme un formulaire de navigateur."""
+    boundary = "----LeTruc" + uuid.uuid4().hex
+    safe = filename.replace('"', "").replace("\r", "").replace("\n", "")
+    head = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{safe}"; '
+            f"filename*=UTF-8''{quote(filename)}\r\nContent-Type: {mime}\r\n\r\n").encode("utf-8")
+    return head + data + f"\r\n--{boundary}--\r\n".encode("ascii"), f"multipart/form-data; boundary={boundary}"
+
+
 def _upload(cfg: WordPressConfig, data: bytes, filename: str, mime: str) -> dict:
-    disposition = f"attachment; filename*=UTF-8''{quote(filename)}"
+    body, content_type = _multipart(data, filename, mime)
     try:
-        media = _call(cfg, "POST", "media", raw=data,
-                      headers={"Content-Disposition": disposition, "Content-Type": mime})
+        media = _call(cfg, "POST", "media", raw=body, headers={"Content-Type": content_type})
     except WordPressError as e:
         e.args = (f"{e.args[0] if e.args else e} [téléversement de « {filename} », {len(data) / 1e6:.1f} Mo, {mime}]",)
         raise

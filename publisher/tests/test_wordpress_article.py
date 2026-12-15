@@ -65,9 +65,11 @@ def test_creates_draft_with_media(server):
     assert path == "/wp-json/wp/v2/posts" and body["status"] == "draft"
     assert body["slug"] == "le-bidul-de-decembre-2026-319" and body["title"] == "Le Bidul de décembre 2026 #319"
     assert '"id":101' in body["content"] and 'wp-image-102' in body["content"]
-    assert "2026-12%20Bidul-319.pdf" in state["media"][0][0]
-    img = state["media"][1]
-    assert img[1] == "image/jpeg" and img[2][:2] == b"\xff\xd8"
+    pdf_ct, pdf_raw = state["media"][0][1], state["media"][0][2]
+    assert pdf_ct.startswith("multipart/form-data; boundary=")
+    assert b'name="file"; filename="2026-12 Bidul-319.pdf"' in pdf_raw and b"Content-Type: application/pdf" in pdf_raw
+    img_raw = state["media"][1][2]
+    assert b"Content-Type: image/jpeg" in img_raw and b"\xff\xd8" in img_raw
     assert res.link == "https://x/?p=7"
 
 
