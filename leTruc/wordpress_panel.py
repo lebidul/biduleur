@@ -22,7 +22,6 @@ def create_wordpress_section(parent, app, ui_row):
     app.wp_password_var = tk.StringVar(value=cfg.app_password)
     app.wp_page_var = tk.StringVar(value=str(cfg.page_id) if cfg.page_id else "")
     app.wp_status_var = tk.StringVar(value="Brouillon")
-    app.wp_markers_var = tk.BooleanVar(value=False)
     app.wp_queue = queue.Queue()
 
     frame = ttk.LabelFrame(parent, text="Publication WordPress (agenda HTML)", padding="10")
@@ -38,15 +37,13 @@ def create_wordpress_section(parent, app, ui_row):
     tk.Label(frame, text="Statut :").grid(row=4, column=0, sticky="e", padx=5, pady=3)
     ttk.Combobox(frame, textvariable=app.wp_status_var, values=list(_STATUS_LABELS), state="readonly",
                  width=12).grid(row=4, column=1, sticky="w", padx=5, pady=3)
-    tk.Checkbutton(frame, text=f"Ne remplacer que le bloc entre {wp.MARKER_START} et {wp.MARKER_END}",
-                   variable=app.wp_markers_var).grid(row=5, column=0, columnspan=3, sticky="w", padx=5, pady=3)
     tk.Label(frame, justify="left", fg="gray40",
              text="« Brouillon » repasse en brouillon une page déjà publiée. Le mot de passe est enregistré "
                   "en clair dans un fichier local ignoré par git.").grid(
-        row=6, column=0, columnspan=3, sticky="w", padx=5)
+        row=5, column=0, columnspan=3, sticky="w", padx=5)
 
     buttons = ttk.Frame(frame)
-    buttons.grid(row=7, column=0, columnspan=3, sticky="e", pady=(8, 0))
+    buttons.grid(row=6, column=0, columnspan=3, sticky="e", pady=(8, 0))
     ttk.Button(buttons, text="Enregistrer les identifiants",
                command=lambda: _on_save(app)).pack(side=tk.LEFT, padx=5)
     app.wp_publish_button = ttk.Button(buttons, text="Publier sur WordPress",
@@ -84,26 +81,24 @@ def _on_publish(app):
         messagebox.showerror("WordPress", str(e))
         return
     status = _STATUS_LABELS[app.wp_status_var.get()]
-    markers = app.wp_markers_var.get()
     input2 = app.input2_var.get().strip() if app.summer_mode_var.get() else None
     action = "PUBLIER (visible par tous)" if status == "publish" else "enregistrer en BROUILLON"
     if not messagebox.askyesno(
             "WordPress", f"Envoyer l'agenda sur la page {cfg.page_id} de {cfg.site_url}\net {action} ?\n\n"
-                         "Le contenu de la page sera "
-                         + ("modifié entre les marqueurs." if markers else "remplacé par l'agenda.")):
+                         "Le contenu de la page sera remplacé par l'agenda."):
         return
 
     app.wp_publish_button.config(state=tk.DISABLED)
     app.status_var.set("Publication WordPress en cours…")
-    threading.Thread(target=_worker, args=(app, cfg, status, markers, input_file, input2), daemon=True).start()
+    threading.Thread(target=_worker, args=(app, cfg, status, input_file, input2), daemon=True).start()
     app.after(200, lambda: _poll(app, cfg))
 
 
-def _worker(app, cfg, status, markers, input_file, input2):
+def _worker(app, cfg, status, input_file, input2):
     try:
         from biduleur.agenda_table import render_agenda_table
         fragment, _stats = render_agenda_table(input_file, input2)
-        app.wp_queue.put(("ok", wp.publish_agenda(fragment, cfg, status=status, use_markers=markers)))
+        app.wp_queue.put(("ok", wp.publish_agenda(fragment, cfg, status=status)))
     except (wp.WordPressError, ValueError) as e:
         app.wp_queue.put(("error", e))
     except Exception as e:  # noqa: BLE001 - ne jamais laisser le thread mourir en silence
