@@ -290,30 +290,34 @@ function payload() {
 }
 async function startRun() {
   document.querySelectorAll('.invalid').forEach(e => e.classList.remove('invalid'));
-  const runBtn = document.getElementById('run');
-  runBtn.disabled = true;
+  const runBtn = document.getElementById('run'), stopBtn = document.getElementById('stop');
+  const bar = document.getElementById('bar'), line = document.getElementById('step-line');
+  const idle = () => {
+    runBtn.disabled = false; runBtn.classList.remove('hidden');
+    stopBtn.classList.add('hidden'); bar.classList.add('hidden'); line.textContent = '';
+  };
+  // état « en cours » appliqué avant l'appel : onDone peut arriver avant le retour de start_run
+  runBtn.classList.add('hidden'); runBtn.disabled = true;
+  stopBtn.classList.remove('hidden'); stopBtn.disabled = false;
+  bar.classList.remove('hidden'); bar.value = 0;
+  document.getElementById('result').classList.add('hidden');
+  document.getElementById('summary').textContent = '';
+  document.getElementById('err-box').classList.add('hidden');
+  document.getElementById('open-buttons').innerHTML = '';
+  line.textContent = 'Démarrage du processus…';
   let r;
   try {
     r = await api().start_run(payload());
   } catch (e) {
-    runBtn.disabled = false;
+    idle();
     alert('Impossible de lancer la création : ' + (e && e.message ? e.message : e));
     return;
   }
   if (!r.ok) {
-    runBtn.disabled = false;
+    idle();
     if (r.errors) showErrors(r.errors);
     else alert(r.error || 'Impossible de lancer la création.');
-    return;
   }
-  runBtn.disabled = false;
-  document.getElementById('run').classList.add('hidden');
-  document.getElementById('stop').classList.remove('hidden');
-  document.getElementById('stop').disabled = false;
-  document.getElementById('bar').classList.remove('hidden');
-  document.getElementById('bar').value = 0;
-  document.getElementById('result').classList.add('hidden');
-  document.getElementById('step-line').textContent = 'Démarrage du processus…';
 }
 function stopRun() {
   document.getElementById('stop').disabled = true;
@@ -342,7 +346,7 @@ window.onProgress = (step, total, text) => {
   document.getElementById('step-line').textContent = text;
 };
 window.onDone = (ok, message, outputs, headline, detail) => {
-  document.getElementById('run').classList.remove('hidden');
+  const runB = document.getElementById('run'); runB.disabled = false; runB.classList.remove('hidden');
   document.getElementById('stop').classList.add('hidden');
   const bar = document.getElementById('bar'); bar.value = bar.max;
   document.getElementById('result').classList.remove('hidden');

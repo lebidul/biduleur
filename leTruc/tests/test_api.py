@@ -88,7 +88,8 @@ def test_start_run_lance_et_notifie(tmp_path, monkeypatch):
 
 def test_start_run_deja_en_cours(tmp_path, monkeypatch):
     from leTruc.web import app as appmod
-    monkeypatch.setattr(appmod, "_js", lambda call, *a: None)
+    done = threading.Event()
+    monkeypatch.setattr(appmod, "_js", lambda call, *a: done.set() if call == "onDone" else None)
     f = tmp_path / "m.xlsx"
     f.write_text("x")
     started = threading.Event()
@@ -107,11 +108,9 @@ def test_start_run_deja_en_cours(tmp_path, monkeypatch):
     assert started.wait(5)
     r = api.start_run(p)
     assert r["ok"] is False and r["error"]
+    assert api._run.running is True
     api.stop_run()
-    for _ in range(50):
-        if not api._run.running:
-            break
-        threading.Event().wait(0.1)
+    assert done.wait(5)
     assert not api._run.running
 
 
