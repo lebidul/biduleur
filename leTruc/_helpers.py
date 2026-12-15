@@ -260,6 +260,7 @@ def run_pipeline(
         inline_images_scale: float = 0.85,
         inline_images_margin: float = 1.0,
         inline_images_auto_scale: bool = False,
+        wordpress_publish: dict | None = None,  # v1.10.0 : {'cfg': WordPressConfig, 'status': 'publish'|'draft'}
         date_grouping_enabled: bool = False,
         festival_in_date_header: bool = False,
         summer_mode: bool = False,
@@ -364,6 +365,19 @@ def run_pipeline(
             return
         with open(out_agenda_html, 'w', encoding='utf-8') as f:
             f.write(wp_html)
+
+        # v1.10.0 : publication WordPress ; un échec n'empêche pas la suite (PDF, etc.)
+        wordpress_line = ""
+        if wordpress_publish:
+            from publisher import wordpress as wp
+            status_queue.put(('status', "Publication de l'agenda sur WordPress...", current_step, None))
+            wp_cfg = wordpress_publish['cfg']
+            try:
+                res = wp.publish_agenda(wp_html, wp_cfg, status=wordpress_publish['status'])
+                wordpress_line = f"  - WordPress ({res.status}) : {res.link}"
+            except wp.WordPressError as e:
+                logging.getLogger(__name__).error("Publication WordPress échouée : %s", e)
+                wordpress_line = f"  - ⚠ WordPress NON publié : {wp.redact(str(e), wp_cfg)}"
 
         html_text = read_text(out_html)
         paras = extract_paragraphs_from_html(html_text)
@@ -589,6 +603,7 @@ def run_pipeline(
         if generate_html:
             if out_html: summary_lines.append(f"  - HTML: {out_html}")
             if out_agenda_html: summary_lines.append(f"  - HTML (Agenda): {out_agenda_html}")
+        if wordpress_line: summary_lines.append(wordpress_line)
         if out_pdf: summary_lines.append(f"  - PDF: {out_pdf}")
         if split_pdf_files:
             summary_lines.append(f"  - PDF par page: {len(split_pdf_files)} fichiers")

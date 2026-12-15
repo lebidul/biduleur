@@ -3,10 +3,12 @@
 ## ✨ Nouveautés
 
 ### Le Truc : section « Publication WordPress (agenda HTML) »
-*   Le bouton « Publier sur WordPress » génère le fragment de l'agenda depuis le fichier d'entrée et
-    l'envoie sur la page choisie (API REST, identifiant + mot de passe d'application), sans copier-coller.
-    Le contenu est enveloppé dans un bloc « HTML personnalisé »
-*   Statut « Brouillon » par défaut (ou « Publié »), avec confirmation avant envoi
+*   Case « Publier l'agenda sur WordPress » : la publication se fait avec le bouton « Créer le Bidul »,
+    en même temps que le reste. L'agenda est envoyé sur la page indiquée par son URL d'édition
+    (par défaut la page de l'agenda), via l'API REST (identifiant + mot de passe d'application),
+    dans un bloc « HTML personnalisé » dont le contenu est remplacé
+    (un échec de publication est signalé dans le résumé sans bloquer le PDF)
+*   Statut « Publié » par défaut, « Brouillon » au choix (boutons radio)
 *   Identifiants stockés dans `publisher/wordpress_credentials.json`, ignoré par git
 *   Erreurs expliquées : identifiants refusés (401, Wordfence / Solid Security), droits insuffisants (403),
     page introuvable, site injoignable, et contenu filtré (compte sans `unfiltered_html`, `<script>` supprimé)

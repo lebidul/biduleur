@@ -38,9 +38,10 @@ class _Handler(BaseHTTPRequestHandler):
             self._send(200, {"content": {"raw": self.state["raw"]}})
 
     def do_POST(self):
+        raw = self.rfile.read(int(self.headers["Content-Length"]))  # lire avant de répondre (sinon reset)
         if not self._check():
             return
-        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        body = json.loads(raw)
         self.state["posted"] = body
         saved = body["content"]
         if self.state.get("strip"):
@@ -118,3 +119,12 @@ def test_config_validation_and_roundtrip(tmp_path):
     wp.save_config(cfg, f)
     assert wp.load_config(f) == cfg
     assert wp.load_config(tmp_path / "absent.json") == wp.WordPressConfig()
+
+
+def test_parse_page_url():
+    assert wp.parse_page_url("https://www.lebidul.com/wp-admin/post.php?post=5&action=edit") == (
+        "https://www.lebidul.com", 5)
+    assert wp.page_edit_url("https://x/", 7) == "https://x/wp-admin/post.php?post=7"
+    for bad in ("", "lebidul.com", "https://x/wp-admin/post.php", "https://x/?post=abc"):
+        with pytest.raises(wp.WordPressError):
+            wp.parse_page_url(bad)

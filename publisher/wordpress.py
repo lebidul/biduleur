@@ -18,11 +18,13 @@ import urllib.error
 import urllib.request
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 log = logging.getLogger(__name__)
 
 CREDENTIALS_PATH = Path(__file__).parent / "wordpress_credentials.json"
 DEFAULT_SITE_URL = "https://www.lebidul.com"
+DEFAULT_PAGE_ID = 5
 MARKER_START = "<!-- bdl-agenda:start -->"
 MARKER_END = "<!-- bdl-agenda:end -->"
 STATUSES = ("draft", "publish")
@@ -60,6 +62,20 @@ class PublishResult:
     status: str
     link: str
     modified: str
+
+
+def page_edit_url(site_url: str, page_id: int) -> str:
+    return f"{site_url.rstrip('/')}/wp-admin/post.php?post={int(page_id)}"
+
+
+def parse_page_url(url: str) -> tuple[str, int]:
+    """URL d'édition WordPress (``…/wp-admin/post.php?post=5&action=edit``) -> (site, id)."""
+    parts = urlsplit(url.strip())
+    ids = parse_qs(parts.query).get("post", [])
+    if parts.scheme not in ("http", "https") or not parts.netloc or not ids or not ids[0].isdigit():
+        raise WordPressError("config", "URL de la page invalide : attendu "
+                                       "https://…/wp-admin/post.php?post=<ID>")
+    return f"{parts.scheme}://{parts.netloc}", int(ids[0])
 
 
 # ------------------------------------------------------------ identifiants

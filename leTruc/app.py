@@ -298,6 +298,15 @@ class Application(TkinterDnD.Tk):
 
         validated_args['stories_font_size_val'] = int(self.stories_font_size_var.get().strip())
 
+        # v1.10.0 : publication WordPress (case cochée) : valider avant de lancer le traitement
+        if self.wp_publish_var.get():
+            from .wordpress_panel import collect_wordpress_publish
+            try:
+                validated_args['wordpress_publish'] = collect_wordpress_publish(self)
+            except Exception as e:
+                messagebox.showerror("WordPress", str(e))
+                return
+
         # v1.4.3 : Réinitialiser l'event d'arrêt et afficher le bouton Stop
         self.stop_event.clear()
         self.status_var.set("Traitement en cours…")
@@ -395,6 +404,7 @@ class Application(TkinterDnD.Tk):
             summer_mode=self.summer_mode_var.get(),
             input_file_2=self.input2_var.get().strip(),
             summer_separator_style=self.summer_separator_style_var.get(),
+            wordpress_publish=validated_args.get('wordpress_publish'),
         )
 
     def _check_thread_for_results(self):
