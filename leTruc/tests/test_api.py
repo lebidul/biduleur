@@ -187,3 +187,24 @@ def test_suggest_article_url_convention():
 def test_get_logo_data_url():
     from leTruc.web.app import Api
     assert Api().get_logo(64).startswith("data:image/png;base64,")
+
+
+def test_start_run_en_echec_ne_memorise_rien(tmp_path, monkeypatch):
+    f = tmp_path / "m.xlsx"
+    f.write_text("x")
+    saved = []
+    monkeypatch.setattr(service, "remember_wordpress", lambda kw: saved.append(kw))
+
+    class Busy:
+        running = False
+
+        def start(self, kwargs, on_event):
+            raise RuntimeError("Une création est déjà en cours.")
+
+    api = Api()
+    api._run = Busy()
+    p = schema.build_defaults({})
+    p.update({"input_file": str(f), "poster_title": "T"})
+    r = api.start_run(p)
+    assert r == {"ok": False, "error": "Une création est déjà en cours."}
+    assert saved == [] and api._last_kwargs == {}

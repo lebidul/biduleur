@@ -57,3 +57,37 @@ def test_suggest_article_url():
     assert url == article_url("https://exemple.fr", 2026, 2, 319)
     assert wordpress_ui.suggest_article_url(PAGE, "abc", "202602_x.xlsx") == ""
     assert wordpress_ui.suggest_article_url(PAGE, "319", "sans_mois.xlsx") == ""
+
+
+def _saved(monkeypatch, site="https://exemple.fr", user="bob", pw="sauvegarde secrete"):
+    from publisher import wordpress as wp
+    monkeypatch.setattr(wp, "load_config", lambda *a, **k: wp.WordPressConfig(site, user, pw, 42))
+
+
+def test_identifiants_memorises_meme_site(monkeypatch):
+    _saved(monkeypatch, site="https://www.exemple.fr")
+    agenda, _ = wordpress_ui.collect(_wp(user="", password=""), "")
+    assert agenda["cfg"].username == "bob" and agenda["cfg"].app_password == "sauvegarde secrete"
+
+
+def test_identifiants_memorises_autre_site_refuses(monkeypatch):
+    _saved(monkeypatch, site="https://autre.org")
+    with pytest.raises(ValueError, match="autre site"):
+        wordpress_ui.collect(_wp(user="", password=""), "")
+    with pytest.raises(ValueError, match="autre site"):
+        wordpress_ui.collect(_wp(user="bob", password=""), "")
+
+
+def test_utilisateur_different_sans_mot_de_passe(monkeypatch):
+    _saved(monkeypatch)
+    with pytest.raises(ValueError, match="diffère"):
+        wordpress_ui.collect(_wp(user="alice", password=""), "")
+    agenda, _ = wordpress_ui.collect(_wp(user="bob", password=""), "")
+    assert agenda["cfg"].app_password == "sauvegarde secrete"
+
+
+def test_mot_de_passe_jamais_renvoye_a_la_page(monkeypatch):
+    _saved(monkeypatch)
+    from leTruc.web.app import Api
+    st = Api().get_wordpress_state()
+    assert "sauvegarde secrete" not in str(st) and st["password_saved"] is True

@@ -212,8 +212,7 @@ class Api:
         kwargs, errors = service.build_pipeline_kwargs(payload)
         if errors:
             return {"ok": False, "errors": errors}
-        service.remember_wordpress(kwargs)
-        self._last_kwargs = dict(kwargs)
+        run_kwargs = dict(kwargs)  # propre à cette création (pas d'état partagé)
         total = {"n": 0}
 
         def on_event(ev: dict) -> None:
@@ -224,10 +223,15 @@ class Api:
                 _js("onProgress", ev["step"], total["n"], ev["text"])
             else:
                 ex = explain_error(None if ev["ok"] else ev["message"])
-                outputs = service.list_outputs(self._last_kwargs) if ev["ok"] else []
+                outputs = service.list_outputs(run_kwargs) if ev["ok"] else []
                 _js("onDone", ev["ok"], ev["message"], outputs, ex.headline, ex.detail)
 
-        self._run.start(kwargs, on_event)
+        try:
+            self._run.start(kwargs, on_event)
+        except RuntimeError as e:
+            return {"ok": False, "error": str(e)}
+        self._last_kwargs = run_kwargs
+        service.remember_wordpress(kwargs)  # seulement une fois la création réellement lancée
         return {"ok": True}
 
     def stop_run(self) -> None:

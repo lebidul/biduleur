@@ -23,6 +23,33 @@ def remember(cfg) -> None:
         log.warning("Identifiants WordPress non mémorisés : %s", e)
 
 
+def _host(url: str) -> str:
+    """Hôte normalisé (minuscules, sans « www. » ni port par défaut) pour comparer deux sites."""
+    from urllib.parse import urlsplit
+    h = (urlsplit(str(url).strip()).hostname or "").lower()
+    return h[4:] if h.startswith("www.") else h
+
+
+def _resolve_credentials(site_url: str, user: str, password: str) -> tuple[str, str]:
+    """Complète identifiant / mot de passe vides avec ceux mémorisés, jamais mélangés ni pour un autre site."""
+    saved = wp.load_config()
+    same_site = bool(saved.username and saved.app_password) and _host(saved.site_url) == _host(site_url)
+    if not same_site:
+        if saved.username and saved.app_password:
+            raise ValueError("Les identifiants mémorisés appartiennent à un autre site WordPress : "
+                             "saisissez l'identifiant et le mot de passe d'application de ce site.")
+        raise ValueError("Identifiant et mot de passe d'application obligatoires.")
+    if not user and not password:
+        return saved.username, saved.app_password
+    if user and not password:
+        if user != saved.username:
+            raise ValueError("L'identifiant saisi diffère de celui mémorisé : "
+                             "saisissez aussi son mot de passe d'application.")
+        return user, saved.app_password
+    # mot de passe saisi, identifiant vide : on garde l'identifiant mémorisé du même site
+    return saved.username, password
+
+
 def collect(w: dict, cover_image: str, save: bool = True) -> tuple[dict | None, dict | None]:
     """Renvoie (agenda, numéro) ; None si non coché. Lève une exception avec un message lisible."""
     if not (w.get("publish") or w.get("article") or w.get("anciens")):
@@ -30,10 +57,8 @@ def collect(w: dict, cover_image: str, save: bool = True) -> tuple[dict | None, 
     site_url, page_id = wp.parse_page_url(str(w.get("page_url", "")))
     user = str(w.get("user", "")).strip()
     password = str(w.get("password", "")).strip()
-    if not user or not password:  # champ laissé vide : on garde les identifiants mémorisés
-        saved = wp.load_config()
-        user = user or saved.username
-        password = password or saved.app_password
+    if not user or not password:
+        user, password = _resolve_credentials(site_url, user, password)
     cfg = wp.WordPressConfig(site_url, user, password, page_id)
     cfg.validate()
     issue = None

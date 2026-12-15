@@ -1,4 +1,7 @@
 import threading
+import time
+
+import pytest
 
 from leTruc.web import schema, service
 
@@ -166,3 +169,39 @@ def test_wordpress_non_memorise_si_erreur(tmp_path, monkeypatch):
     monkeypatch.setattr(wordpress_ui, "remember", lambda cfg: saved.append(cfg))
     service.build_pipeline_kwargs(_payload(tmp_path, wordpress={"publish": True, "page_url": "https://x.fr/wp-admin/post.php?post=1&action=edit", "user": "u", "password": "p"}))
     assert saved == []
+
+
+def test_run_manager_demarrage_concurrent_refuse():
+    gate, started = threading.Event(), threading.Event()
+
+    def runner(q, stop_event=None, **kw):
+        started.set()
+        gate.wait(5)
+        q.put(("final", True, "ok"))
+
+    mgr = service.RunManager(runner=runner)
+    done = threading.Event()
+    mgr.start({}, lambda ev: ev["type"] == "final" and done.set())
+    with pytest.raises(RuntimeError, match="déjà en cours"):
+        mgr.start({}, lambda ev: None)
+    gate.set()
+    assert done.wait(5)
+
+
+def test_run_manager_sans_final_en_emet_un():
+    events, done = [], threading.Event()
+    mgr = service.RunManager(runner=lambda q, stop_event=None, **kw: None)
+    mgr.start({}, lambda ev: (events.append(ev), ev["type"] == "final" and done.set()))
+    assert done.wait(5)
+    assert events[-1]["ok"] is False and events[-1]["message"]
+    assert mgr.running is False
+
+
+def test_run_manager_elague_les_threads_termines():
+    mgr = service.RunManager(runner=lambda q, stop_event=None, **kw: q.put(("final", True, "ok")))
+    for _ in range(3):
+        done = threading.Event()
+        mgr.start({}, lambda ev: ev["type"] == "final" and done.set())
+        assert done.wait(5)
+        time.sleep(0.1)
+    assert len(mgr._threads) <= 4

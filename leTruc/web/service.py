@@ -163,6 +163,7 @@ class RunManager:
         self._stop = threading.Event()
         self._threads: list[threading.Thread] = []
         self._running = False
+        self._lock = threading.Lock()
 
     @property
     def running(self) -> bool:
@@ -172,13 +173,16 @@ class RunManager:
         self._stop.set()
 
     def start(self, kwargs: dict, on_event) -> None:
-        if self._running:
-            raise RuntimeError("Une création est déjà en cours.")
-        if self._runner is None:
-            from leTruc._helpers import run_pipeline
-            self._runner = run_pipeline
-        self._stop.clear()
-        self._running = True
+        """Lance une création ; lève RuntimeError si une autre est déjà en cours (atomique)."""
+        with self._lock:
+            if self._running:
+                raise RuntimeError("Une création est déjà en cours.")
+            if self._runner is None:
+                from leTruc._helpers import run_pipeline
+                self._runner = run_pipeline
+            self._stop.clear()
+            self._running = True
+            self._threads = [t for t in self._threads if t.is_alive()]  # purge des threads terminés
         q: queue.Queue = queue.Queue()
 
         def work():
@@ -187,26 +191,34 @@ class RunManager:
             except Exception:
                 log.exception("Échec du pipeline")
                 q.put(("final", False, "Erreur inattendue :\n" + traceback.format_exc()))
+            finally:
+                # garantit un message final même si le runner s'est arrêté sans en envoyer
+                # (le relais s'arrête au premier « final » : un doublon éventuel est ignoré)
+                q.put(("final", False, "La création s'est terminée sans résultat. Consultez le journal."))
 
         def relay():
-            while True:
-                msg = q.get()
-                kind = msg[0]
-                try:
-                    if kind == "start":
-                        on_event({"type": "start", "total": msg[1]})
-                    elif kind == "status":
-                        on_event({"type": "status", "text": msg[1], "step": msg[2]})
-                    elif kind == "final":
-                        self._running = False
-                        on_event({"type": "final", "ok": bool(msg[1]), "message": msg[2]})
-                        return
-                except Exception:
-                    log.exception("Erreur d'envoi d'un événement à la page")
-                    if kind == "final":
-                        return
+            try:
+                while True:
+                    msg = q.get()
+                    kind = msg[0]
+                    try:
+                        if kind == "start":
+                            on_event({"type": "start", "total": msg[1]})
+                        elif kind == "status":
+                            on_event({"type": "status", "text": msg[1], "step": msg[2]})
+                        elif kind == "final":
+                            self._running = False
+                            on_event({"type": "final", "ok": bool(msg[1]), "message": msg[2]})
+                            return
+                    except Exception:
+                        log.exception("Erreur d'envoi d'un événement à la page")
+                        if kind == "final":
+                            return
+            finally:
+                self._running = False
 
-        for target in (work, relay):
-            t = threading.Thread(target=target, daemon=True)
+        threads = [threading.Thread(target=target, daemon=True) for target in (work, relay)]
+        with self._lock:
+            self._threads.extend(threads)
+        for t in threads:
             t.start()
-            self._threads.append(t)
