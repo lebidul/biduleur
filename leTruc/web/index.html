@@ -54,6 +54,8 @@
   input[type=text].wide, textarea { flex: 1; min-width: 200px; }
   .ok { color: #48bb78; } .err { color: var(--warning); }
   .hint { color: var(--muted); font-size: 12px; }
+  .hint.ok { color: #48bb78; } .hint.err { color: var(--warning); }
+  #input-status, #input2-status { white-space: pre-wrap; }
   .invalid { border-color: var(--warning) !important; }
   details.block > summary { cursor: pointer; font-weight: 600; color: var(--accent-dark); }
   .tag { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 8px; }
@@ -82,8 +84,8 @@
       <span class="hint" id="issue-hint">Déduits du nom du fichier ; modifiables. En mode été : premier mois des deux.</span>
     </div>
     <div class="hint">Pas de tableau ? Télécharger un modèle :
-      <a href="#" onclick="api().download_template('csv'); return false;">modèle CSV</a> /
-      <a href="#" onclick="api().download_template('xlsx'); return false;">modèle XLSX</a></div>
+      <a href="#" onclick="downloadTemplate('csv'); return false;">modèle CSV</a> /
+      <a href="#" onclick="downloadTemplate('xlsx'); return false;">modèle XLSX</a></div>
     <div class="row">
       <label><input type="checkbox" data-key="summer_mode"> 🌞 Mode Bidul d'été (fusionne 2 fichiers)</label>
     </div>
@@ -203,6 +205,16 @@
 const S = { schema: [], defaults: {}, values: {}, fonts: [], abbreviations: {} };
 const api = () => window.pywebview.api;
 
+async function downloadTemplate(kind) {
+  let r;
+  try { r = await api().download_template(kind); } catch (e) { alert('Impossible d\'enregistrer le modèle : ' + (e && e.message ? e.message : e)); return; }
+  if (!r || r.cancelled) return;
+  alert(r.ok ? 'Modèle enregistré :\n' + r.path : (r.message || 'Impossible d\'enregistrer le modèle.'));
+}
+// un glisser-déposer hors des zones ne doit pas faire naviguer la fenêtre vers le fichier
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => e.preventDefault());
+
 function bind(root) {
   root.querySelectorAll('[data-key]').forEach(el => {
     const k = el.dataset.key;
@@ -211,7 +223,7 @@ function bind(root) {
     el.addEventListener(isBool || el.tagName === 'SELECT' ? 'change' : 'input', () => {
       S.values[k] = isBool ? el.checked : el.value;
       if (OUT_KEYS.has(k)) outEdited.add(k);
-      el.classList.remove('invalid');
+      el.classList.remove('invalid'); el.title = '';
       onValueChanged(k);
     });
   });
@@ -257,7 +269,11 @@ const inputSeq = {};                // numéro de la dernière vérification par
 async function setInput(zone, path) {
   const key = zone === 'drop2' ? 'input_file_2' : 'input_file';
   const seq = inputSeq[zone] = (inputSeq[zone] || 0) + 1;
+  const keep = zone === 'drop' && keepEdits;   // import de config : consommé ici, même si la suite est abandonnée
+  if (zone === 'drop') keepEdits = false;
   setValue(key, path);
+  const zoneEl = document.getElementById(zone);
+  zoneEl.classList.remove('invalid'); zoneEl.title = '';
   const st = document.getElementById(zone === 'drop2' ? 'input2-status' : 'input-status');
   st.textContent = 'Vérification…'; st.className = 'hint';
   try {
@@ -265,8 +281,8 @@ async function setInput(zone, path) {
     if (seq !== inputSeq[zone]) return;
     const name = path.split(/[\\/]/).pop();
     st.textContent = r.ok ? `✔ ${name} — ${r.message}` : `✖ ${r.message}`;
-    st.className = r.ok ? 'ok' : 'err';
-    if (zone === 'drop') { await autoIssue(path); if (seq !== inputSeq[zone]) return; }
+    st.className = r.ok ? 'hint ok' : 'hint err';
+    if (zone === 'drop') { await autoIssue(path, keep); if (seq !== inputSeq[zone]) return; }
     if (zone === 'drop' && r.ok) {
       const d = await api().derive_paths(path);
       if (seq !== inputSeq[zone]) return;
@@ -274,7 +290,7 @@ async function setInput(zone, path) {
     }
   } catch (e) {
     if (seq !== inputSeq[zone]) return;
-    st.textContent = '✖ Vérification impossible'; st.className = 'err';
+    st.textContent = '✖ Vérification impossible'; st.className = 'hint err';
   }
 }
 
@@ -285,9 +301,8 @@ let settingAuto = false;            // vrai pendant un remplissage automatique (
 let titleEdited = false, lastAutoTitle = '';
 let keepEdits = false;              // import de config : garde le titre / l'URL importés au prochain changement de fichier
 function setAuto(k, v) { settingAuto = true; try { setValue(k, v); } finally { settingAuto = false; } }
-async function autoIssue(path) {
-  if (!keepEdits) { ISSUE_KEYS.forEach(k => issueEdited[k] = false); titleEdited = false; if (typeof WP !== 'undefined') WP._articleEdited = false; }
-  keepEdits = false;
+async function autoIssue(path, keep) {
+  if (!keep) { ISSUE_KEYS.forEach(k => issueEdited[k] = false); titleEdited = false; if (typeof WP !== 'undefined') WP._articleEdited = false; }
   let d;
   try { d = await api().derive_issue(path, !!S.values.summer_mode); } catch (e) { return; }
   setAuto('issue_year', d.year); setAuto('issue_month', d.month); setAuto('issue_number', d.number);
@@ -319,7 +334,10 @@ function initIssue() {
 
 async function pickInto(key, kind) {
   const p = await api().choose_file(kind);
-  if (p) setValue(key, p);
+  if (p) {
+    setValue(key, p);
+    if (key === 'stories_bg_image') setValue('stories_bg_type', 'image');
+  }
 }
 async function pickCucaImage() {
   const p = await api().choose_file('image');
@@ -327,13 +345,13 @@ async function pickCucaImage() {
 }
 async function changeOutDir() {
   let d = await api().choose_dir();
-  if (!d || !S.values.out_pdf) return;
-  outDirOverride = d.replace(/[\\/]+$/, '');
+  if (!d) return;
+  outDirOverride = d.replace(/[\\/]+$/, '');   // gardé même sans fichier d'entrée : appliqué à la dérivation des chemins
+  document.getElementById('out-dir').textContent = outDirOverride;
+  if (!S.values.out_pdf) return;
   const sep = sepOf(outDirOverride);
   const leaf = k => (S.values[k] || '').split(/[\\/]/).pop();
-  setValue('out_pdf', outDirOverride + sep + leaf('out_pdf'));
-  setValue('out_html', outDirOverride + sep + leaf('out_html'));
-  setValue('out_agenda_html', outDirOverride + sep + leaf('out_agenda_html'));
+  for (const k of ['out_pdf', 'out_html', 'out_agenda_html']) if (leaf(k)) setValue(k, outDirOverride + sep + leaf(k));
   setValue('out_svg_dir', outDirOverride + sep + 'svgs');
   setValue('stories_output_dir', outDirOverride + sep + 'stories');
   OUT_KEYS.forEach(k => outEdited.delete(k));
@@ -361,7 +379,7 @@ function refreshStep2() {
   document.getElementById('fs-forced').classList.toggle('hidden', !forced);
   document.getElementById('fs-unit').classList.toggle('hidden', !forced);
   const out = S.values.out_pdf || '';
-  document.getElementById('out-dir').textContent = out ? out.replace(/[\\/][^\\/]*$/, '') : '(déduit du fichier)';
+  document.getElementById('out-dir').textContent = out ? out.replace(/[\\/][^\\/]*$/, '') : (outDirOverride || '(déduit du fichier)');
 }
 function initStep2() {
   for (const [name, key] of [['cuca', 'cucaracha_type'], ['fsm', 'font_size_mode']]) {
@@ -506,18 +524,25 @@ function stopRun() {
 function showErrors(errors) {
   let first = null;
   for (const [k, msg] of Object.entries(errors)) {
-    document.querySelectorAll(`[data-key="${k}"]`).forEach(el => {
-      el.classList.add('invalid'); el.title = msg; first = first || el;
-    });
+    let els = [...document.querySelectorAll(`[data-key="${CSS.escape(k)}"]`)];
+    if (!els.length && (k === 'input_file' || k === 'input_file_2')) {
+      const z = document.getElementById(k === 'input_file' ? 'drop' : 'drop2'); if (z) els = [z];
+    }
+    if (!els.length && k === 'wordpress') {
+      const pane = document.querySelector('#adv-body [data-pane="wordpress"]');
+      if (pane) { document.getElementById('advanced').classList.remove('hidden'); showTab('wordpress'); els = [pane.querySelector('input') || pane]; }
+    }
+    els.forEach(el => { el.classList.add('invalid'); el.title = msg; first = first || el; });
   }
   const lines = Object.entries(errors).map(([k, m]) => `• ${labelOf(k)} : ${m}`).join('\n');
   alert('Vérifiez ces champs :\n\n' + lines);
   if (first) {
     if (typeof openAdvancedFor === 'function' && first.closest('#advanced')) openAdvancedFor(first);
-    first.scrollIntoView({ block: 'center' }); first.focus();
+    first.scrollIntoView({ block: 'center' }); if (first.focus) first.focus();
   }
 }
-const ISSUE_LABELS = { issue_year: 'Année', issue_month: 'Mois', issue_number: 'N° du Bidul' };
+const ISSUE_LABELS = { issue_year: 'Année', issue_month: 'Mois', issue_number: 'N° du Bidul',
+                       input_file: 'Fichier d\'entrée', input_file_2: '2ᵉ fichier', wordpress: 'WordPress' };
 function labelOf(k) { if (k in ISSUE_LABELS) return ISSUE_LABELS[k]; const f = S.schema.find(x => x.key === k); return f ? (f.label || k) : k; }
 
 window.onProgress = (step, total, text) => {
@@ -550,7 +575,7 @@ window.onDone = (ok, message, outputs, headline, detail) => {
   const ob = document.getElementById('open-buttons'); ob.innerHTML = '';
   for (const o of outputs) {
     const b = document.createElement('button');
-    b.textContent = o.kind === 'file' ? `Ouvrir le ${o.label}` : `Ouvrir le dossier ${o.label}`;
+    b.textContent = o.kind === 'file' ? (o.label === 'Agenda HTML' ? 'Ouvrir l\'agenda HTML' : `Ouvrir le ${o.label}`) : `Ouvrir le dossier ${o.label}`;
     b.onclick = () => api().open_path(o.path); ob.appendChild(b);
   }
   const pdf = outputs.find(o => o.label === 'PDF');
@@ -715,12 +740,12 @@ function applyValues(partial) {
     if (k === 'abbreviations_enabled') {
       for (const [a, on] of Object.entries(v)) {
         S.abbrState[a] = on;
-        const c = document.querySelector(`input[data-abbr="${a}"]`); if (c) c.checked = on;
+        const c = [...document.querySelectorAll('input[data-abbr]')].find(x => x.dataset.abbr === a); if (c) c.checked = on;
       }
     } else if (k === 'wordpress') {
       if (typeof applyWordpress === 'function') applyWordpress(v);
     } else if (k in S.defaults && k !== 'input_file' && k !== 'input_file_2') {
-      if (v && OUT_KEYS.has(k)) outEdited.add(k);
+      if (OUT_KEYS.has(k)) outEdited.delete(k);   // une sortie importée suit le prochain fichier d'entrée
       setValue(k, v);
     }
   }
@@ -752,11 +777,13 @@ async function showGuide() {
 function resetDefaults() {
   if (!confirm('Rétablir tous les réglages d\'origine ?')) return;
   outEdited.clear(); outDirOverride = '';
-  const keep = { input_file: S.values.input_file, input_file_2: S.values.input_file_2, poster_title: S.values.poster_title };
+  const keep = { input_file: S.values.input_file, input_file_2: S.values.input_file_2 };
+  if (titleEdited) keep.poster_title = S.values.poster_title;   // titre gardé seulement s'il a été saisi à la main
   const abbr = {}; for (const [k, v] of Object.entries(S.abbreviations)) abbr[k] = v.enabled;
   const vals = { ...S.defaults, ...keep, abbreviations_enabled: abbr, wordpress: { ...WP_DEFAULTS, page_url: WP.page_url, anciens_url: WP.anciens_url } };
-  if (keep.input_file) { vals.out_pdf = ''; }
+  if (!titleEdited) delete vals.poster_title;   // sinon applyValues le prendrait pour une saisie manuelle
   applyValues(vals);
+  if (!titleEdited) autoTitle();
 }
 function initAdvanced() {
   buildAdvanced();
