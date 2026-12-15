@@ -86,8 +86,12 @@ class IssueMedia:
 
 def _upload(cfg: WordPressConfig, data: bytes, filename: str, mime: str) -> dict:
     disposition = f"attachment; filename*=UTF-8''{quote(filename)}"
-    media = _call(cfg, "POST", "media", raw=data,
-                  headers={"Content-Disposition": disposition, "Content-Type": mime})
+    try:
+        media = _call(cfg, "POST", "media", raw=data,
+                      headers={"Content-Disposition": disposition, "Content-Type": mime})
+    except WordPressError as e:
+        e.args = (f"{e.args[0] if e.args else e} [téléversement de « {filename} », {len(data) / 1e6:.1f} Mo, {mime}]",)
+        raise
     if "id" not in media or "source_url" not in media:
         raise WordPressError("http", "Téléversement : réponse inattendue du site.")
     return media
