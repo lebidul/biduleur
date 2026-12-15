@@ -11,7 +11,7 @@ log = logging.getLogger(__name__)
 
 
 def publish_issue(cfg: wp.WordPressConfig, year: int, month: int, number: int, pdf_path: str, cover_path: str,
-                  article: bool, anciens: dict | None) -> list[str]:
+                  article: bool, anciens: dict | None, slug: str | None = None) -> list[str]:
     """Exécute les étapes demandées (médias téléversés une seule fois) ; renvoie des lignes de résumé.
 
     anciens : {'url': str, 'status': 'publish'|'draft'} ou None. Une étape en échec n'arrête pas l'autre.
@@ -26,7 +26,8 @@ def publish_issue(cfg: wp.WordPressConfig, year: int, month: int, number: int, p
     lines: list[str] = []
     if article:
         try:
-            res = create_bidul_draft(cfg, year, month, number, pdf_path, cover_path, media=get_media() if anciens else None)
+            res = create_bidul_draft(cfg, year, month, number, pdf_path, cover_path, media=get_media() if anciens else None,
+                                     slug=slug)
             lines.append(f"  - WordPress, article en brouillon : {res.link}")
         except wp.WordPressError as e:
             log.error("Brouillon d'article WordPress échoué : %s", e)

@@ -23,6 +23,7 @@ def create_wordpress_section(parent, app, ui_row):
     app.wp_status_var = tk.StringVar(value="publish")
     app.wp_article_var = tk.BooleanVar(value=False)
     app.wp_number_var = tk.StringVar(value="")
+    app.wp_article_url_var = tk.StringVar(value="")
     app.wp_anciens_var = tk.BooleanVar(value=False)
     app.wp_anciens_url_var = tk.StringVar(value=DEFAULT_ANCIENS_URL)
     app.wp_anciens_status_var = tk.StringVar(value="publish")
@@ -54,6 +55,10 @@ def create_wordpress_section(parent, app, ui_row):
     tk.Label(article, text="  N° du Bidul :").pack(side=tk.LEFT)
     tk.Entry(article, textvariable=app.wp_number_var, width=6).pack(side=tk.LEFT)
 
+    tk.Label(frame, text="URL de l'article :").grid(row=8, column=0, sticky="e", padx=5, pady=3)
+    tk.Entry(frame, textvariable=app.wp_article_url_var).grid(row=8, column=1, sticky="ew", padx=5, pady=3)
+    _autofill_article_url(app, cfg.site_url)
+
     anciens = ttk.Frame(frame)
     anciens.grid(row=6, column=0, columnspan=2, sticky="ew", padx=5, pady=(8, 3))
     anciens.columnconfigure(1, weight=1)
@@ -70,11 +75,39 @@ def create_wordpress_section(parent, app, ui_row):
 
     tk.Label(frame, justify="left", fg="gray40",
              text="Le contenu de la page est remplacé par l'agenda. « Brouillon » repasse en brouillon une page "
-                  "déjà publiée.\nL'article est toujours créé en brouillon ; il utilise le PDF et la photo de couverture "
+                  "déjà publiée.\nL'article (URL ci-dessous, modifiable) est toujours créé en brouillon ; il utilise le PDF et la photo de couverture "
                   "(section Couverture).\nLes identifiants sont mémorisés en clair dans un fichier local ignoré par git."
              ).grid(row=7, column=0, columnspan=2, sticky="w", padx=5)
 
     ui_row['r'] += 1
+
+
+def _autofill_article_url(app, site_url):
+    """Pré-remplit l'URL de l'article selon la convention (mois/année du fichier d'entrée + N°).
+
+    Une URL saisie à la main n'est jamais écrasée ; seule une valeur auto-générée est remise à jour.
+    """
+    from biduleur.agenda_table import _year_month
+    from publisher.wordpress_article import article_url
+    last = {"auto": ""}
+
+    def refresh(*_):
+        number = app.wp_number_var.get().strip()
+        cur = app.wp_article_url_var.get().strip()
+        if cur and cur != last["auto"]:
+            return
+        auto = ""
+        if number.isdigit() and int(number) > 0:
+            try:
+                year, month = _year_month(app.input_var.get().strip())
+                auto = article_url(site_url or wp.DEFAULT_SITE_URL, year, month, int(number))
+            except Exception:  # fichier absent / mois illisible : on laisse vide
+                auto = ""
+        last["auto"] = auto
+        app.wp_article_url_var.set(auto)
+
+    app.wp_number_var.trace_add("write", refresh)
+    app.input_var.trace_add("write", refresh)
 
 
 def collect_wordpress(app) -> tuple[dict | None, dict | None]:
@@ -97,7 +130,12 @@ def collect_wordpress(app) -> tuple[dict | None, dict | None]:
         if app.wp_anciens_var.get():
             parse_page_ref(app.wp_anciens_url_var.get())  # valide l'URL
             anciens = {"url": app.wp_anciens_url_var.get().strip(), "status": app.wp_anciens_status_var.get()}
-        issue = {"cfg": cfg, "number": int(number), "article": app.wp_article_var.get(), "anciens": anciens}
+        slug = None
+        if app.wp_article_var.get():
+            from publisher.wordpress_article import slug_from_url
+            slug = slug_from_url(app.wp_article_url_var.get()) or None
+        issue = {"cfg": cfg, "number": int(number), "article": app.wp_article_var.get(), "anciens": anciens,
+                 "slug": slug}
     try:
         wp.save_config(cfg)
     except OSError as e:

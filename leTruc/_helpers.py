@@ -607,7 +607,8 @@ def run_pipeline(
             try:
                 year, month = _year_month(input_file)
                 issue_lines = publish_issue(issue_cfg, year, month, wordpress_issue['number'], out_pdf, cover_image,
-                                            wordpress_issue['article'], wordpress_issue['anciens'])
+                                            wordpress_issue['article'], wordpress_issue['anciens'],
+                                            wordpress_issue.get('slug'))
             except ValueError as e:
                 issue_lines = [f"  - ⚠ WordPress NON mis à jour : {wp.redact(str(e), issue_cfg)}"]
 

@@ -37,6 +37,18 @@ def article_slug(year: int, month: int, number: int) -> str:
     return f"le-bidul-de-{MOIS_SLUG[month - 1]}-{year}-{number}"
 
 
+def article_url(site_url: str, year: int, month: int, number: int) -> str:
+    return f"{site_url.rstrip('/')}/{article_slug(year, month, number)}/"
+
+
+def slug_from_url(url: str) -> str:
+    """Slug d'un article à partir de son URL (ou d'un slug seul) ; vide si rien d'exploitable."""
+    from urllib.parse import urlparse
+    path = urlparse(url.strip()).path if "://" in url else url.strip()
+    parts = [x for x in path.split("/") if x]
+    return parts[-1] if parts else ""
+
+
 def build_content(pdf_id: int, pdf_url: str, pdf_label: str, img_id: int, img_url: str) -> str:
     """Blocs Gutenberg : fichier PDF à télécharger puis photo de couverture centrée."""
     anchor = f"wp-block-file--media-{uuid.uuid4()}"
@@ -99,14 +111,15 @@ def upload_issue_media(cfg: WordPressConfig, year: int, month: int, number: int,
 
 
 def create_bidul_draft(cfg: WordPressConfig, year: int, month: int, number: int,
-                       pdf_path: str, cover_path: str, media: IssueMedia | None = None) -> PublishResult:
+                       pdf_path: str, cover_path: str, media: IssueMedia | None = None,
+                       slug: str | None = None) -> PublishResult:
     """Crée (ou met à jour s'il est encore en brouillon) l'article du Bidul du mois, en brouillon."""
     cfg.validate()
     if not 1 <= month <= 12 or number <= 0:
         raise WordPressError("config", "Mois ou numéro du Bidul invalide.")
     check_files(pdf_path, cover_path)
 
-    slug = article_slug(year, month, number)
+    slug = slug or article_slug(year, month, number)
     existing = _call(cfg, "GET", "posts", query=f"?slug={slug}&status=any&context=edit&_fields=id,status")
     if existing and existing[0].get("status") != "draft":
         raise WordPressError("config", f"L'article « {slug} » existe déjà et n'est plus en brouillon "
