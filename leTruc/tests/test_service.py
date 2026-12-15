@@ -134,3 +134,10 @@ def test_wordpress_incoherent_signale_une_erreur(tmp_path):
 def test_wordpress_decoche_n_ajoute_rien(tmp_path):
     kwargs, errors = service.build_pipeline_kwargs(_payload(tmp_path, wordpress={"publish": False}))
     assert errors == {} and "wordpress_publish" not in kwargs
+
+
+def test_copy_template_produit_un_fichier(tmp_path):
+    for kind in ("csv", "xlsx"):
+        dest = tmp_path / f"m.{kind}"
+        service.copy_template(kind, str(dest))
+        assert dest.stat().st_size > 0

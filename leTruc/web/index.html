@@ -75,6 +75,9 @@
     <legend>① Votre fichier</legend>
     <div id="drop">Glissez le tableau du mois ici (Excel ou CSV) — ou cliquez pour le choisir</div>
     <div id="input-status" class="hint"></div>
+    <div class="hint">Pas de tableau ? Télécharger un modèle :
+      <a href="#" onclick="api().download_template('csv'); return false;">modèle CSV</a> /
+      <a href="#" onclick="api().download_template('xlsx'); return false;">modèle XLSX</a></div>
     <div class="row">
       <label><input type="checkbox" data-key="summer_mode"> 🌞 Mode Bidul d'été (fusionne 2 fichiers)</label>
     </div>

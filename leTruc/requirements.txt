@@ -2,4 +2,3 @@ pywebview>=5.0
 pythonnet
 clr_loader
 Pillow
-tkinterdnd2

@@ -20,6 +20,23 @@ def derive_paths(input_file: str) -> dict:
             "out_svg_dir": p["svg_output_dir"], "stories_output_dir": p["stories_output"]}
 
 
+_TEMPLATES = {"csv": "tapage_template.csv", "xlsx": "tapage_template.xlsx"}
+
+
+def template_filename(kind: str) -> str:
+    if kind not in _TEMPLATES:
+        raise ValueError(f"Modèle inconnu : {kind}")
+    return _TEMPLATES[kind]
+
+
+def copy_template(kind: str, dest: str) -> None:
+    """Copie le modèle de tableau embarqué (csv ou xlsx) vers dest, sans dialogue."""
+    import importlib.resources as res
+    data = res.files("biduleur.templates").joinpath(template_filename(kind)).read_bytes()
+    with open(dest, "wb") as f:
+        f.write(data)
+
+
 def _coerce(field: schema.Field, value):
     """Convertit une valeur du payload ; lève ValueError (message lisible) si impossible."""
     t = field.type

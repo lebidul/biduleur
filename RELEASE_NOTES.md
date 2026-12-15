@@ -1,3 +1,16 @@
+# Bidul v2.0.0 - Nouvelle interface Le Truc (pywebview)
+
+## ✨ Nouveautés
+*   Le Truc est désormais une interface web embarquée (pywebview, HTML/JS) : écrans ① fichier, ② couverture et sorties, ③ création, thème clair/sombre, réglages avancés générés depuis le schéma, mode expert, import/export de config, blocs repliés Stories Instagram et WordPress, guide utilisateur intégré.
+*   Liens « modèle CSV / XLSX » dans l'écran ① pour télécharger les modèles de tableau.
+*   Prérequis Windows : runtime WebView2 (présent sur Windows 11 ; à installer sur Windows 10).
+
+## 🧹 Retrait de Tkinter
+*   Suppression de l'ancienne interface Tkinter (`leTruc/app.py`, `widgets.py`, `callbacks.py`, `tooltips.py`, `victory.py`, `wordpress_panel.py`, `menu.py`, `main.py`) et de la dépendance `tkinterdnd2`.
+*   `leTruc/_helpers.py` n'importe plus `tkinter` ; `run_pipeline` est inchangé.
+
+---
+
 # Bidul v1.10.0 - Publication de l'agenda directement sur WordPress
 
 ## ✨ Nouveautés

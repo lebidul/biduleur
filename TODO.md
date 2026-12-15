@@ -61,8 +61,8 @@
 - [ ] Dans ours l'auteur et les hyperlinks ne suivent pas le .png dans le cas d'une margin (marche bien actuellement avec une marge < 4mm))
 - [ ] GUI qui génère une preview dynamiquement et ensuite propose de sauver le pdf (voir notes_ia/googleAIStudio.solutionGUIdynamique.md).
 - [ ] Revoir résolution GUI
-- [ ] Exe linux + Mac
-- [ ] Changer framework GUI
+- [ ] Exe linux + Mac (prérequis : WebView2 sous Windows 10, WebKit/GTK ailleurs)
+- [x] Changer framework GUI (pywebview, Tkinter retiré)
 - [ ] Pouvoir entrer plusieurs dates (csv like) pour une même date pour ne pas avoir à répéter
 - [ ] Mettre nouveau logo les arts services (Gëelle) dans ours
 - [ ] config dans GUI: champs pas dans export/import: paths input g

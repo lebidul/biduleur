@@ -190,6 +190,18 @@ class Api:
     def stop_run(self) -> None:
         self._run.stop()
 
+    def download_template(self, kind: str) -> dict:
+        """Enregistre le modèle CSV/XLSX embarqué à l'emplacement choisi par l'utilisateur."""
+        try:
+            name = service.template_filename(kind)
+            dest = self.choose_save(name)
+            if not dest:
+                return {"ok": False, "cancelled": True}
+            service.copy_template(kind, dest)
+            return {"ok": True, "path": dest}
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "message": f"Impossible d'enregistrer le modèle : {e}"}
+
     def open_path(self, path: str) -> None:
         if not path or not os.path.exists(path):
             return
