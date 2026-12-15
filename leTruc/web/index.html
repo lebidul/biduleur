@@ -146,7 +146,7 @@
   <div id="result" class="hidden">
     <div id="summary"></div>
     <div id="err-box" class="hidden">
-      <div id="err-headline" class="err"></div>
+      <div id="err-headline" class="err" style="white-space:pre-wrap"></div>
       <details><summary>Détail technique</summary><pre id="err-detail" style="white-space:pre-wrap"></pre></details>
       <button onclick="copyDetail()">Copier le détail</button>
     </div>
@@ -290,12 +290,23 @@ function payload() {
 }
 async function startRun() {
   document.querySelectorAll('.invalid').forEach(e => e.classList.remove('invalid'));
-  const r = await api().start_run(payload());
+  const runBtn = document.getElementById('run');
+  runBtn.disabled = true;
+  let r;
+  try {
+    r = await api().start_run(payload());
+  } catch (e) {
+    runBtn.disabled = false;
+    alert('Impossible de lancer la création : ' + (e && e.message ? e.message : e));
+    return;
+  }
   if (!r.ok) {
+    runBtn.disabled = false;
     if (r.errors) showErrors(r.errors);
     else alert(r.error || 'Impossible de lancer la création.');
     return;
   }
+  runBtn.disabled = false;
   document.getElementById('run').classList.add('hidden');
   document.getElementById('stop').classList.remove('hidden');
   document.getElementById('stop').disabled = false;
@@ -327,8 +338,8 @@ function labelOf(k) { const f = S.schema.find(x => x.key === k); return f ? (f.l
 
 window.onProgress = (step, total, text) => {
   const bar = document.getElementById('bar');
-  bar.max = Math.max(total, 1); bar.value = step;
-  document.getElementById('step-line').textContent = total ? `Étape ${step}/${total} : ${text}` : text;
+  bar.max = Math.max(total, 1); if (step != null) bar.value = step;
+  document.getElementById('step-line').textContent = text;
 };
 window.onDone = (ok, message, outputs, headline, detail) => {
   document.getElementById('run').classList.remove('hidden');
@@ -337,7 +348,7 @@ window.onDone = (ok, message, outputs, headline, detail) => {
   document.getElementById('result').classList.remove('hidden');
   const sum = document.getElementById('summary'); sum.innerHTML = '';
   const errBox = document.getElementById('err-box');
-  const interrupted = !ok && /interrompu/i.test(message);
+  const interrupted = !ok && /Traitement interrompu/i.test(message);
   document.getElementById('step-line').textContent = ok ? 'Terminé avec succès.' : (interrupted ? 'Interrompu.' : 'Échec.');
   if (ok || interrupted) {
     errBox.classList.add('hidden');

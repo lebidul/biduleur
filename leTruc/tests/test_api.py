@@ -66,7 +66,12 @@ def test_start_run_lance_et_notifie(tmp_path, monkeypatch):
     f.write_text("x")
     sent, done = [], threading.Event()
     from leTruc.web import app as appmod
-    monkeypatch.setattr(appmod, "_js", lambda call, *a: (sent.append((call, a)), call == "onDone" and done.set()))
+    def fake_js(call, *a):
+        sent.append((call, a))
+        if call == "onDone":
+            done.set()
+
+    monkeypatch.setattr(appmod, "_js", fake_js)
 
     def runner(q, stop_event=None, **kw):
         q.put(("start", 2)); q.put(("status", "Étape 1/2", 1, None)); q.put(("final", True, "Terminé"))
@@ -79,3 +84,58 @@ def test_start_run_lance_et_notifie(tmp_path, monkeypatch):
     assert done.wait(5)
     assert [c for c, _ in sent] == ["onProgress", "onProgress", "onDone"]
     assert sent[-1][1][0] is True
+
+
+def test_start_run_deja_en_cours(tmp_path, monkeypatch):
+    from leTruc.web import app as appmod
+    monkeypatch.setattr(appmod, "_js", lambda call, *a: None)
+    f = tmp_path / "m.xlsx"
+    f.write_text("x")
+    started = threading.Event()
+
+    def runner(q, stop_event=None, **kw):
+        q.put(("start", 1))
+        started.set()
+        stop_event.wait(5)
+        q.put(("final", False, "Traitement interrompu"))
+
+    api = Api()
+    api._run = service.RunManager(runner=runner)
+    p = schema.build_defaults({})
+    p.update({"input_file": str(f), "poster_title": "T"})
+    assert api.start_run(p) == {"ok": True}
+    assert started.wait(5)
+    r = api.start_run(p)
+    assert r["ok"] is False and r["error"]
+    api.stop_run()
+    for _ in range(50):
+        if not api._run.running:
+            break
+        threading.Event().wait(0.1)
+    assert not api._run.running
+
+
+def test_start_run_echec_lisible(tmp_path, monkeypatch):
+    from leTruc.web import app as appmod
+    f = tmp_path / "m.xlsx"
+    f.write_text("x")
+    sent, done = [], threading.Event()
+
+    def fake_js(call, *a):
+        sent.append((call, a))
+        if call == "onDone":
+            done.set()
+
+    monkeypatch.setattr(appmod, "_js", fake_js)
+    msg = "Colonnes manquantes dans le fichier :\n\n• DATE"
+
+    def runner(q, stop_event=None, **kw):
+        q.put(("final", False, msg))
+
+    api = Api()
+    api._run = service.RunManager(runner=runner)
+    p = schema.build_defaults({})
+    p.update({"input_file": str(f), "poster_title": "T"})
+    assert api.start_run(p) == {"ok": True}
+    assert done.wait(5)
+    assert sent[-1] == ("onDone", (False, msg, [], msg, ""))
