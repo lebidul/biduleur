@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Le Truc</title>
+<style>
+  :root {
+    --accent: #2b6cb0;
+    --accent-dark: #22508a;
+    --accent-contrast: #ffffff;
+    --warning: #a4400f;
+    --bg: #eef2f7;
+    --card: #ffffff;
+    --panel-bg: #f6f6f6;
+    --border: #cbd5e0;
+    --text: #1a202c;
+    --muted: #4a5568;
+    --drop-border: #888;
+    --drop-text: #666;
+    --button-bg: #ffffff;
+  }
+  [data-theme="dark"] {
+    --accent: #63b3ed;
+    --accent-dark: #4a90d9;
+    --accent-contrast: #1a202c;
+    --warning: #fc8181;
+    --bg: #1e2227;
+    --card: #272c33;
+    --panel-bg: #22262c;
+    --border: #3a4049;
+    --text: #e4e7eb;
+    --muted: #a0aec0;
+    --drop-border: #5a616b;
+    --drop-text: #a0aec0;
+    --button-bg: #2f353d;
+  }
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: var(--bg); color: var(--text); }
+  h1 { font-size: 20px; color: var(--accent); border-bottom: 3px solid var(--accent); padding-bottom: 6px; }
+  fieldset { margin-bottom: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); padding: 10px 14px; box-shadow: 0 1px 3px rgba(16,42,67,.06); }
+  legend { color: var(--accent-dark); font-weight: 600; }
+  #drop, #drop2 { border: 2px dashed var(--drop-border); border-radius: 8px; padding: 24px; text-align: center; color: var(--drop-text); cursor: pointer; transition: border-color .15s, color .15s; }
+  #drop:hover, #drop2:hover { border-color: var(--accent); color: var(--accent); }
+  #drop.over, #drop2.over { border-color: var(--accent); color: var(--accent); }
+  button { padding: 6px 14px; border: 1px solid var(--border); border-radius: 4px; background: var(--button-bg); color: var(--text); cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  #header { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 3px solid var(--accent); padding-bottom: 6px; margin-bottom: 12px; }
+  #header h1 { border-bottom: none; padding-bottom: 0; margin: 0; }
+  #theme-toggle { font-size: 16px; line-height: 1; padding: 4px 10px; }
+  main { max-width: 900px; margin: 0 auto; }
+  .row { display: flex; gap: 8px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
+  .row label.grow { flex: 1; }
+  input[type=text], input[type=number], select, textarea { background: var(--panel-bg); color: var(--text);
+    border: 1px solid var(--border); border-radius: 4px; padding: 5px 8px; }
+  input[type=text].wide, textarea { flex: 1; min-width: 200px; }
+  .ok { color: #48bb78; } .err { color: var(--warning); }
+  .hint { color: var(--muted); font-size: 12px; }
+  .hint.ok { color: #48bb78; } .hint.err { color: var(--warning); }
+  #input-status, #input2-status { white-space: pre-wrap; }
+  .invalid { border-color: var(--warning) !important; }
+  details.block > summary { cursor: pointer; font-weight: 600; color: var(--accent-dark); }
+  .tag { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 8px; }
+  .hidden { display: none !important; }
+  #summary .alert { color: var(--warning); }
+</style>
+</head>
+<body>
+<main>
+  <div id="header">
+    <h1><img id="logo" alt="Les Arts Services" class="hidden" style="height:40px;vertical-align:middle;margin-right:10px">Le Truc <span id="version" class="tag"></span> — Crée ton Bidul</h1>
+    <div>
+      <button id="btn-advanced">⚙ Réglages avancés</button>
+      <button id="theme-toggle" title="Thème clair / sombre">☀</button>
+    </div>
+  </div>
+
+  <fieldset id="step1">
+    <legend>① Votre fichier</legend>
+    <div id="drop">Glissez le tableau du mois ici (Excel ou CSV) — ou cliquez pour le choisir</div>
+    <div id="input-status" class="hint"></div>
+    <div class="row" id="issue-row">
+      <label>Année <input type="text" size="5" maxlength="4" data-key="issue_year" id="issue-year"></label>
+      <label>Mois <input type="text" size="3" maxlength="2" data-key="issue_month" id="issue-month"></label>
+      <label>N° du Bidul <input type="text" size="5" data-key="issue_number" id="issue-number"></label>
+      <span class="hint" id="issue-hint">Déduits du nom du fichier ; modifiables. En mode été : premier mois des deux.</span>
+    </div>
+    <div class="hint">Pas de tableau ? Télécharger un modèle :
+      <a href="#" onclick="downloadTemplate('csv'); return false;">modèle CSV</a> /
+      <a href="#" onclick="downloadTemplate('xlsx'); return false;">modèle XLSX</a></div>
+    <div class="row">
+      <label><input type="checkbox" data-key="summer_mode"> 🌞 Mode Bidul d'été (fusionne 2 fichiers)</label>
+    </div>
+    <div id="summer-extra" class="hidden">
+      <div id="drop2">Glissez le 2ᵉ fichier ici — ou cliquez pour le choisir</div>
+      <div id="input2-status" class="hint"></div>
+      <div class="row"><label>Séparation des mois :
+        <select data-key="summer_separator_style">
+          <option value="banner">Gros bandeau MOIS</option>
+          <option value="inline">Mois ajouté à chaque date</option></select></label></div>
+    </div>
+  </fieldset>
+
+<fieldset id="step2">
+  <legend>② Options du mois</legend>
+
+  <div class="row"><strong>Couverture</strong>
+    <span class="hint">(case « Avec couverture » : ⚙ Réglages avancés › Mise en page)</span></div>
+  <div id="cover-extra">
+    <div class="row">
+      <img id="cover-thumb" alt="" style="max-height:64px;display:none;border-radius:4px">
+      <input type="text" class="wide" data-key="cover_image" placeholder="Image de couverture">
+      <button onclick="pickInto('cover_image','image')">Choisir…</button>
+    </div>
+    <div class="row">
+      <input type="text" data-key="auteur_couv" placeholder="Auteur(e) de la couv">
+      <input type="text" class="wide" data-key="auteur_couv_url" placeholder="URL de l'auteur (https://…)">
+    </div>
+  </div>
+
+  <div class="row"><strong>Cucaracha</strong>
+    <label><input type="radio" name="cuca" value="none"> Rien</label>
+    <label><input type="radio" name="cuca" value="text"> Texte</label>
+    <label><input type="radio" name="cuca" value="image"> Image</label></div>
+  <div id="cuca-text" class="hidden">
+    <textarea data-key="cucaracha_value" rows="3" style="width:100%"></textarea>
+    <div class="hint">Le texte est réduit automatiquement pour tenir dans l'encart.</div></div>
+  <div id="cuca-image" class="hidden row">
+    <input type="text" class="wide" id="cuca-image-path" placeholder="Image du Cucaracha">
+    <button onclick="pickCucaImage()">Choisir…</button></div>
+
+  <div class="row"><label class="grow"><strong>Titre du poster</strong> (obligatoire)
+    <input type="text" class="wide" data-key="poster_title" placeholder="ex. L'AGENDA DE FÉVRIER"></label></div>
+  <div class="row"><strong>Taille de police</strong>
+    <label><input type="radio" name="fsm" value="auto"> Automatique</label>
+    <label><input type="radio" name="fsm" value="forced"> Forcée</label>
+    <input type="text" size="5" data-key="font_size_forced" id="fs-forced" class="hidden"> <span id="fs-unit" class="hidden">pt</span></div>
+
+  <div class="row"><strong>Fichiers à créer</strong></div>
+  <div class="row">
+    <label><input type="checkbox" checked disabled> PDF</label>
+    <label><input type="checkbox" data-key="print_pdf"> Fichiers d'impression (pdf + .svg)</label>
+    <label><input type="checkbox" data-key="generate_agenda_html"> Agenda HTML</label></div>
+  <div class="row"><span class="hint">Dossier de sortie :</span>
+    <span id="out-dir" class="hint grow"></span>
+    <button onclick="changeOutDir()">Changer</button></div>
+
+  <div id="step2-blocks">
+  <details class="block" id="blk-stories">
+    <summary>📸 Stories Instagram <span class="tag" id="tag-stories"></span></summary>
+    <div class="row"><label><input type="checkbox" data-key="generate_stories"> Créer les images Stories</label></div>
+    <div class="row"><label>Police <input type="text" list="fonts-list" data-key="stories_font_name"></label>
+      <label>Taille <input type="text" size="4" data-key="stories_font_size"></label>
+      <label>Texte <input type="color" data-key="stories_font_color"></label></div>
+    <div class="row"><label><input type="radio" name="sbg" value="color"> Fond uni</label>
+      <label><input type="radio" name="sbg" value="image"> Image</label>
+      <input type="color" data-key="stories_bg_color">
+      <input type="text" class="wide" data-key="stories_bg_image" placeholder="Image de fond">
+      <button onclick="pickInto('stories_bg_image','image')">Choisir…</button></div>
+  </details>
+
+  <details class="block" id="blk-wp">
+    <summary>🌐 Publier sur WordPress <span class="tag" id="tag-wp">désactivé</span></summary>
+    <div class="row"><label><input type="checkbox" id="wp-publish"> Publier l'agenda</label>
+      <label><input type="checkbox" id="wp-article"> Brouillon de l'article du mois</label>
+      <label><input type="checkbox" id="wp-anciens"> Page des anciens numéros</label></div>
+    <div class="row"><label>Statut <select id="wp-status"><option value="draft">Brouillon</option><option value="publish">Publié</option></select></label></div>
+    <div class="hint">Identifiants, URL de la page et de l'article : ⚙ Réglages avancés › WordPress. Le mot de passe n'est jamais exporté avec la config.</div>
+  </details>
+</div>
+</fieldset>
+<fieldset id="step3">
+  <legend>③ Création</legend>
+  <div class="row">
+    <button id="run" onclick="startRun()" style="flex:1">🚀 Créer le Bidul !</button>
+    <button id="stop" onclick="stopRun()" class="hidden" style="background:#c53030;color:#fff">⏹ Stop</button>
+  </div>
+  <progress id="bar" value="0" max="1" class="hidden" style="width:100%"></progress>
+  <div id="step-line" class="hint"></div>
+  <div id="result" class="hidden">
+    <div id="summary"></div>
+    <div id="err-box" class="hidden">
+      <div id="err-headline" class="err" style="white-space:pre-wrap"></div>
+      <details><summary>Détail technique</summary><pre id="err-detail" style="white-space:pre-wrap"></pre></details>
+      <button onclick="copyDetail()">Copier le détail</button>
+    </div>
+    <div class="row" id="open-buttons"></div>
+  </div>
+</fieldset>
+<canvas id="rain" class="hidden" style="position:fixed;inset:0;pointer-events:none"></canvas>
+</main>
+<div id="advanced" class="hidden" style="position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--bg);
+     border-left:3px solid var(--accent);box-shadow:-4px 0 12px rgba(0,0,0,.3);overflow:auto;padding:16px;z-index:10">
+  <div class="row"><h2 style="margin:0;flex:1">Réglages avancés</h2>
+    <label><input type="checkbox" id="expert-mode"> Mode expert</label>
+    <button onclick="closeAdvanced()">✕ Fermer</button></div>
+  <div id="adv-tabs" class="row"></div>
+  <div id="adv-body"></div>
+  <div class="row"><button onclick="resetDefaults()">Rétablir les réglages d'origine</button></div>
+</div>
+<div class="row" id="footer" style="max-width:900px;margin:0 auto;padding:8px 16px">
+  <button onclick="doImport()">📂 Importer config</button>
+  <button onclick="doExport()">💾 Exporter config</button>
+  <button onclick="showGuide()">❓ Comment ça marche ?</button>
+</div>
+<script>
+const S = { schema: [], defaults: {}, values: {}, fonts: [], abbreviations: {} };
+const api = () => window.pywebview.api;
+
+async function downloadTemplate(kind) {
+  let r;
+  try { r = await api().download_template(kind); } catch (e) { alert('Impossible d\'enregistrer le modèle : ' + (e && e.message ? e.message : e)); return; }
+  if (!r || r.cancelled) return;
+  alert(r.ok ? 'Modèle enregistré :\n' + r.path : (r.message || 'Impossible d\'enregistrer le modèle.'));
+}
+// un glisser-déposer hors des zones ne doit pas faire naviguer la fenêtre vers le fichier
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => e.preventDefault());
+
+function bind(root) {
+  root.querySelectorAll('[data-key]').forEach(el => {
+    const k = el.dataset.key;
+    const isBool = el.type === 'checkbox';
+    if (k in S.values) { if (isBool) el.checked = !!S.values[k]; else el.value = S.values[k] ?? ''; }
+    el.addEventListener(isBool || el.tagName === 'SELECT' ? 'change' : 'input', () => {
+      S.values[k] = isBool ? el.checked : el.value;
+      if (OUT_KEYS.has(k)) outEdited.add(k);
+      el.classList.remove('invalid'); el.title = '';
+      onValueChanged(k);
+    });
+  });
+}
+function setValue(k, v) {          // modifie une valeur et met à jour les éléments liés
+  S.values[k] = v;
+  document.querySelectorAll(`[data-key="${k}"]`).forEach(el => {
+    if (el.type === 'checkbox') el.checked = !!v; else el.value = v ?? '';
+  });
+  onValueChanged(k);
+}
+let thumbTimer = null, thumbSeq = 0;
+const OUT_KEYS = new Set(['out_pdf', 'out_html', 'out_agenda_html', 'out_svg_dir', 'stories_output_dir']);
+const outEdited = new Set();        // sorties modifiées à la main : elles ne suivent plus le fichier d'entrée
+let outDirOverride = '';            // dossier choisi via « Changer » : gardé quand le fichier d'entrée change
+const dirOf = p => p.replace(/[\\/][^\\/]*$/, '');
+const sepOf = p => p.includes('\\') ? '\\' : '/';
+function applyDerivedPaths(d) {     // les noms suivent le fichier d'entrée, sauf les champs édités à la main
+  for (const [k, v] of Object.entries(d)) {
+    if (outEdited.has(k)) continue;
+    let val = v;
+    if (outDirOverride) {
+      const leaf = v.split(/[\\/]/).pop();
+      val = outDirOverride + sepOf(outDirOverride) + leaf;
+    }
+    setValue(k, val);
+  }
+}
+function onValueChanged(k) {
+  if (k === 'summer_mode') document.getElementById('summer-extra').classList.toggle('hidden', !S.values.summer_mode);
+  if (typeof refreshVisibility === 'function') refreshVisibility();
+  if (typeof refreshStep2 === 'function') refreshStep2();
+  if (typeof refreshBlocks === 'function') refreshBlocks();
+  if (k === 'input_file' && typeof suggestArticleUrl === 'function') suggestArticleUrl();
+  if (k === 'summer_mode') autoTitle();
+  if (k.startsWith('issue_')) onIssueChanged(k);
+  if (k === 'cover_image' && typeof refreshCoverThumb === 'function') {
+    clearTimeout(thumbTimer); thumbTimer = setTimeout(refreshCoverThumb, 250);
+  }
+}
+
+const inputSeq = {};                // numéro de la dernière vérification par zone (ignore les réponses périmées)
+async function setInput(zone, path) {
+  const key = zone === 'drop2' ? 'input_file_2' : 'input_file';
+  const seq = inputSeq[zone] = (inputSeq[zone] || 0) + 1;
+  const keep = zone === 'drop' && keepEdits;   // import de config : consommé ici, même si la suite est abandonnée
+  if (zone === 'drop') keepEdits = false;
+  setValue(key, path);
+  const zoneEl = document.getElementById(zone);
+  zoneEl.classList.remove('invalid'); zoneEl.title = '';
+  const st = document.getElementById(zone === 'drop2' ? 'input2-status' : 'input-status');
+  st.textContent = 'Vérification…'; st.className = 'hint';
+  try {
+    const r = await api().check_input(path);
+    if (seq !== inputSeq[zone]) return;
+    const name = path.split(/[\\/]/).pop();
+    st.textContent = r.ok ? `✔ ${name} — ${r.message}` : `✖ ${r.message}`;
+    st.className = r.ok ? 'hint ok' : 'hint err';
+    if (zone === 'drop') { await autoIssue(path, keep); if (seq !== inputSeq[zone]) return; }
+    if (zone === 'drop' && r.ok) {
+      const d = await api().derive_paths(path);
+      if (seq !== inputSeq[zone]) return;
+      applyDerivedPaths(d);
+    }
+  } catch (e) {
+    if (seq !== inputSeq[zone]) return;
+    st.textContent = '✖ Vérification impossible'; st.className = 'hint err';
+  }
+}
+
+// ---- année / mois / numéro du Bidul (déduits du nom du fichier, modifiables) ----
+const ISSUE_KEYS = ['issue_year', 'issue_month', 'issue_number'];
+const issueEdited = { issue_year: false, issue_month: false, issue_number: false };
+let settingAuto = false;            // vrai pendant un remplissage automatique (ne compte pas comme saisie)
+let titleEdited = false, lastAutoTitle = '';
+let keepEdits = false;              // import de config : garde le titre / l'URL importés au prochain changement de fichier
+function setAuto(k, v) { settingAuto = true; try { setValue(k, v); } finally { settingAuto = false; } }
+async function autoIssue(path, keep) {
+  if (!keep) { ISSUE_KEYS.forEach(k => issueEdited[k] = false); titleEdited = false; if (typeof WP !== 'undefined') WP._articleEdited = false; }
+  let d;
+  try { d = await api().derive_issue(path, !!S.values.summer_mode); } catch (e) { return; }
+  setAuto('issue_year', d.year); setAuto('issue_month', d.month); setAuto('issue_number', d.number);
+  await autoTitle();
+}
+async function onIssueChanged(k) {
+  if (!settingAuto) {
+    issueEdited[k] = true;
+    if (!issueEdited.issue_number && (k === 'issue_year' || k === 'issue_month')) {
+      let n = '';
+      try { n = await api().issue_number(S.values.issue_year, S.values.issue_month); } catch (e) {}
+      setAuto('issue_number', n);
+    }
+  }
+  if (k !== 'issue_number') autoTitle();
+  if (typeof suggestArticleUrl === 'function') suggestArticleUrl();
+}
+async function autoTitle() {
+  if (titleEdited) return;
+  let t = '';
+  try { t = await api().default_title(S.values.issue_year, S.values.issue_month, !!S.values.summer_mode); } catch (e) { return; }
+  if (titleEdited || !t) return;
+  lastAutoTitle = t; setAuto('poster_title', t);
+}
+function initIssue() {
+  const el = document.querySelector('[data-key="poster_title"]');
+  el.addEventListener('input', () => { titleEdited = el.value.trim() !== '' && el.value !== lastAutoTitle; });
+}
+
+async function pickInto(key, kind) {
+  const p = await api().choose_file(kind);
+  if (p) {
+    setValue(key, p);
+    if (key === 'stories_bg_image') setValue('stories_bg_type', 'image');
+  }
+}
+async function pickCucaImage() {
+  const p = await api().choose_file('image');
+  if (p) setValue('cucaracha_value', p);
+}
+async function changeOutDir() {
+  let d = await api().choose_dir();
+  if (!d) return;
+  outDirOverride = d.replace(/[\\/]+$/, '');   // gardé même sans fichier d'entrée : appliqué à la dérivation des chemins
+  document.getElementById('out-dir').textContent = outDirOverride;
+  if (!S.values.out_pdf) return;
+  const sep = sepOf(outDirOverride);
+  const leaf = k => (S.values[k] || '').split(/[\\/]/).pop();
+  for (const k of ['out_pdf', 'out_html', 'out_agenda_html']) if (leaf(k)) setValue(k, outDirOverride + sep + leaf(k));
+  setValue('out_svg_dir', outDirOverride + sep + 'svgs');
+  setValue('stories_output_dir', outDirOverride + sep + 'stories');
+  OUT_KEYS.forEach(k => outEdited.delete(k));
+}
+async function refreshCoverThumb() {
+  const img = document.getElementById('cover-thumb');
+  const p = S.values.cover_image;
+  const seq = ++thumbSeq;
+  let url = '';
+  try { url = p ? await api().get_image_preview(p, 160) : ''; } catch (e) { url = ''; }
+  if (seq !== thumbSeq) return;
+  img.src = url; img.style.display = url ? '' : 'none';
+}
+function refreshStep2() {
+  document.getElementById('cover-extra').classList.toggle('hidden', !S.values.generate_cover);
+  const cuca = S.values.cucaracha_type;
+  document.querySelectorAll('input[name=cuca]').forEach(r => { r.checked = r.value === cuca; });
+  document.querySelectorAll('input[name=fsm]').forEach(r => { r.checked = r.value === S.values.font_size_mode; });
+  const cip = document.getElementById('cuca-image-path');
+  const want = cuca === 'image' ? (S.values.cucaracha_value || '') : '';
+  if (cip.value !== want) cip.value = want;
+  document.getElementById('cuca-text').classList.toggle('hidden', cuca !== 'text');
+  document.getElementById('cuca-image').classList.toggle('hidden', cuca !== 'image');
+  const forced = S.values.font_size_mode === 'forced';
+  document.getElementById('fs-forced').classList.toggle('hidden', !forced);
+  document.getElementById('fs-unit').classList.toggle('hidden', !forced);
+  const out = S.values.out_pdf || '';
+  document.getElementById('out-dir').textContent = out ? out.replace(/[\\/][^\\/]*$/, '') : (outDirOverride || '(déduit du fichier)');
+}
+function initStep2() {
+  for (const [name, key] of [['cuca', 'cucaracha_type'], ['fsm', 'font_size_mode']]) {
+    document.querySelectorAll(`input[name=${name}]`).forEach(r => {
+      r.addEventListener('change', () => {
+        if (key === 'cucaracha_type') setValue('cucaracha_value', '');
+        setValue(key, r.value);
+      });
+    });
+  }
+  document.getElementById('cuca-image-path').addEventListener('input',
+    e => setValue('cucaracha_value', e.target.value));
+  refreshStep2(); refreshCoverThumb(); initBlocks();
+}
+// ---- blocs repliés : Stories et WordPress ----
+const WP_DEFAULTS = { publish: false, page_url: '', status: 'draft', article: false, number: '', article_url: '',
+                      anciens: false, anciens_url: '', anciens_status: 'draft' };
+const WP = { ...WP_DEFAULTS, user: '', password: '', _articleEdited: false };
+function refreshBlocks() {
+  const g = S.values;
+  const tagS = document.getElementById('tag-stories'); if (!tagS) return;
+  tagS.textContent = g.generate_stories
+    ? `activées · ${g.stories_bg_type === 'image' ? 'fond image' : 'fond ' + g.stories_bg_color} · ${g.stories_font_name} ${g.stories_font_size}` : 'désactivées';
+  document.querySelectorAll('input[name=sbg]').forEach(r => { r.checked = r.value === g.stories_bg_type; });
+  const parts = [WP.publish && 'agenda', WP.article && 'article', WP.anciens && 'anciens numéros'].filter(Boolean);
+  document.getElementById('tag-wp').textContent = parts.length ? parts.join(' + ') : 'désactivé';
+}
+function initBlocks() {
+  document.querySelectorAll('input[name=sbg]').forEach(r => {
+    r.onchange = () => setValue('stories_bg_type', r.value);
+  });
+  const map = { 'wp-publish': 'publish', 'wp-article': 'article', 'wp-anciens': 'anciens' };
+  for (const [id, k] of Object.entries(map)) {
+    const el = document.getElementById(id); el.checked = WP[k];
+    el.onchange = () => { WP[k] = el.checked; refreshBlocks(); suggestArticleUrl(); };
+  }
+  document.getElementById('wp-status').onchange = e => { WP.status = e.target.value; WP.anciens_status = e.target.value; };
+  refreshBlocks();
+}
+function buildWordpressPane() {
+  const box = document.createElement('div');
+  const field = (label, id, key, type = 'text') => {
+    const r = document.createElement('div'); r.className = 'row';
+    r.innerHTML = `<label style="min-width:210px">${label}</label><input class="wide" type="${type}" id="${id}" autocomplete="off">`;
+    box.appendChild(r);
+    r.querySelector('input').oninput = e => {
+      WP[key] = e.target.value;
+      if (key === 'article_url') WP._articleEdited = !!e.target.value.trim();
+      if (key === 'page_url') suggestArticleUrl();
+    };
+  };
+  field('URL de la page de l\'agenda', 'wp-page-url', 'page_url');
+  field('Identifiant', 'wp-user', 'user');
+  field('Mot de passe d\'application', 'wp-password', 'password', 'password');
+  field('URL de l\'article du mois', 'wp-article-url', 'article_url');
+  field('URL des anciens numéros', 'wp-anciens-url', 'anciens_url');
+  const hint = document.createElement('div'); hint.className = 'hint';
+  hint.textContent = 'Mot de passe vide : celui déjà mémorisé est utilisé. Identifiants mémorisés en clair dans un fichier local ignoré par git, jamais exportés.';
+  box.appendChild(hint);
+  api().get_wordpress_state().then(st => {
+    document.getElementById('wp-user').value = WP.user = st.user || '';
+    if (!WP.page_url) document.getElementById('wp-page-url').value = WP.page_url = st.page_url || '';
+    if (!WP.anciens_url) document.getElementById('wp-anciens-url').value = WP.anciens_url = st.anciens_url || '';
+    if (st.password_saved) document.getElementById('wp-password').placeholder = '(mémorisé)';
+  }).catch(() => {});
+  return box;
+}
+async function suggestArticleUrl() {
+  const g = S.values;
+  if (!(WP.article && g.issue_number) || WP._articleEdited) return;
+  let u = '';
+  try { u = await api().suggest_article_url(WP.page_url, g.issue_number, g.input_file || '', g.issue_year || null, g.issue_month || null); } catch (e) { return; }
+  if (WP._articleEdited) return;
+  WP.article_url = u;
+  const el = document.getElementById('wp-article-url'); if (el) el.value = u;
+}
+function collectWordpress() { const { _articleEdited, ...d } = WP; d.number = String(S.values.issue_number || '').trim(); return d; }
+function applyWordpress(d) {
+  d = d || {};
+  for (const k of Object.keys(WP_DEFAULTS)) if (k !== 'number' && k in d && d[k] != null) WP[k] = d[k];
+  WP._articleEdited = !!d.article_url;
+  for (const [id, k] of [['wp-publish', 'publish'], ['wp-article', 'article'], ['wp-anciens', 'anciens']])
+    document.getElementById(id).checked = !!WP[k];
+  document.getElementById('wp-status').value = WP.status || 'draft';
+  for (const [id, k] of [['wp-page-url', 'page_url'], ['wp-article-url', 'article_url'], ['wp-anciens-url', 'anciens_url']]) {
+    const el = document.getElementById(id); if (el) el.value = WP[k] || '';
+  }
+  refreshBlocks(); suggestArticleUrl();
+}
+
+window.onFilesDropped = (zone, paths) => setInput(zone, paths[0]);
+
+function wireDrop(zoneId) {
+  const el = document.getElementById(zoneId);
+  el.addEventListener('click', async () => { const p = await api().choose_file('input'); if (p) setInput(zoneId, p); });
+  el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('over'); });
+  el.addEventListener('dragleave', () => el.classList.remove('over'));
+  el.addEventListener('drop', () => el.classList.remove('over'));
+}
+
+function payload() {
+  const p = { ...S.values };
+  if (typeof collectExtras === 'function') Object.assign(p, collectExtras());
+  return p;
+}
+async function startRun() {
+  document.querySelectorAll('.invalid').forEach(e => e.classList.remove('invalid'));
+  const runBtn = document.getElementById('run'), stopBtn = document.getElementById('stop');
+  const bar = document.getElementById('bar'), line = document.getElementById('step-line');
+  const idle = () => {
+    runBtn.disabled = false; runBtn.classList.remove('hidden');
+    stopBtn.classList.add('hidden'); bar.classList.add('hidden'); line.textContent = '';
+  };
+  // état « en cours » appliqué avant l'appel : onDone peut arriver avant le retour de start_run
+  runBtn.classList.add('hidden'); runBtn.disabled = true;
+  stopBtn.classList.remove('hidden'); stopBtn.disabled = false;
+  bar.classList.remove('hidden'); bar.value = 0;
+  document.getElementById('result').classList.add('hidden');
+  document.getElementById('summary').textContent = '';
+  document.getElementById('err-box').classList.add('hidden');
+  document.getElementById('open-buttons').innerHTML = '';
+  line.textContent = 'Démarrage du processus…';
+  let r;
+  try {
+    r = await api().start_run(payload());
+  } catch (e) {
+    idle();
+    alert('Impossible de lancer la création : ' + (e && e.message ? e.message : e));
+    return;
+  }
+  if (!r.ok) {
+    idle();
+    if (r.errors) showErrors(r.errors);
+    else alert(r.error || 'Impossible de lancer la création.');
+  }
+}
+function stopRun() {
+  document.getElementById('stop').disabled = true;
+  document.getElementById('step-line').textContent = 'Arrêt en cours…';
+  api().stop_run();
+}
+function showErrors(errors) {
+  let first = null;
+  for (const [k, msg] of Object.entries(errors)) {
+    let els = [...document.querySelectorAll(`[data-key="${CSS.escape(k)}"]`)];
+    if (!els.length && (k === 'input_file' || k === 'input_file_2')) {
+      const z = document.getElementById(k === 'input_file' ? 'drop' : 'drop2'); if (z) els = [z];
+    }
+    if (!els.length && k === 'wordpress') {
+      const pane = document.querySelector('#adv-body [data-pane="wordpress"]');
+      if (pane) { document.getElementById('advanced').classList.remove('hidden'); showTab('wordpress'); els = [pane.querySelector('input') || pane]; }
+    }
+    els.forEach(el => { el.classList.add('invalid'); el.title = msg; first = first || el; });
+  }
+  const lines = Object.entries(errors).map(([k, m]) => `• ${labelOf(k)} : ${m}`).join('\n');
+  alert('Vérifiez ces champs :\n\n' + lines);
+  if (first) {
+    if (typeof openAdvancedFor === 'function' && first.closest('#advanced')) openAdvancedFor(first);
+    first.scrollIntoView({ block: 'center' }); if (first.focus) first.focus();
+  }
+}
+const ISSUE_LABELS = { issue_year: 'Année', issue_month: 'Mois', issue_number: 'N° du Bidul',
+                       input_file: 'Fichier d\'entrée', input_file_2: '2ᵉ fichier', wordpress: 'WordPress' };
+function labelOf(k) { if (k in ISSUE_LABELS) return ISSUE_LABELS[k]; const f = S.schema.find(x => x.key === k); return f ? (f.label || k) : k; }
+
+window.onProgress = (step, total, text) => {
+  const bar = document.getElementById('bar');
+  bar.max = Math.max(total, 1); if (step != null) bar.value = step;
+  document.getElementById('step-line').textContent = text;
+};
+window.onDone = (ok, message, outputs, headline, detail) => {
+  const runB = document.getElementById('run'); runB.disabled = false; runB.classList.remove('hidden');
+  document.getElementById('stop').classList.add('hidden');
+  const bar = document.getElementById('bar'); bar.value = bar.max;
+  document.getElementById('result').classList.remove('hidden');
+  const sum = document.getElementById('summary'); sum.innerHTML = '';
+  const errBox = document.getElementById('err-box');
+  const interrupted = !ok && /Traitement interrompu/i.test(message);
+  document.getElementById('step-line').textContent = ok ? 'Terminé avec succès.' : (interrupted ? 'Interrompu.' : 'Échec.');
+  if (ok || interrupted) {
+    errBox.classList.add('hidden');
+    for (const line of message.split('\n')) {
+      const d = document.createElement('div'); d.textContent = line;
+      if (/⚠|NON publié|NON mis à jour/.test(line)) d.className = 'alert';
+      sum.appendChild(d);
+    }
+  } else {
+    errBox.classList.remove('hidden');
+    document.getElementById('err-headline').textContent = headline;
+    document.getElementById('err-detail').textContent = detail;
+    sum.textContent = '';
+  }
+  const ob = document.getElementById('open-buttons'); ob.innerHTML = '';
+  for (const o of outputs) {
+    const b = document.createElement('button');
+    b.textContent = o.kind === 'file' ? (o.label === 'Agenda HTML' ? 'Ouvrir l\'agenda HTML' : `Ouvrir le ${o.label}`) : `Ouvrir le dossier ${o.label}`;
+    b.onclick = () => api().open_path(o.path); ob.appendChild(b);
+  }
+  const pdf = outputs.find(o => o.label === 'PDF');
+  if (pdf) {
+    const b = document.createElement('button'); b.textContent = 'Ouvrir le dossier';
+    b.onclick = () => api().open_path(pdf.path.replace(/[\\/][^\\/]*$/, '')); ob.appendChild(b);
+  }
+  if (ok && typeof rain === 'function') rain();
+};
+function copyDetail() {
+  const t = document.getElementById('err-headline').textContent + '\n\n' + document.getElementById('err-detail').textContent;
+  navigator.clipboard.writeText(t);
+}
+function rain() {
+  const c = document.getElementById('rain'); c.classList.remove('hidden');
+  c.width = innerWidth; c.height = innerHeight;
+  const g = c.getContext('2d'), colors = ['#d938d3', '#63b3ed', '#f6ad55', '#68d391'];
+  const cards = Array.from({ length: 40 }, () => ({ x: Math.random() * c.width, y: -Math.random() * c.height,
+    v: 2 + Math.random() * 4, w: 14 + Math.random() * 14, col: colors[Math.floor(Math.random() * 4)] }));
+  let frames = 0;
+  (function tick() {
+    g.clearRect(0, 0, c.width, c.height);
+    for (const k of cards) { k.y += k.v; g.fillStyle = k.col; g.fillRect(k.x, k.y, k.w, k.w * 1.4); }
+    if (++frames < 180) requestAnimationFrame(tick); else c.classList.add('hidden');
+  })();
+}
+
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  document.getElementById('theme-toggle').textContent = t === 'dark' ? '☀' : '🌙';
+}
+
+// ---- panneau avancé ----
+const SPECIAL_TABS = { abbr: 'Abréviations' };   // l'onglet WordPress est ajouté si buildWordpressPane existe
+let currentTab = null, expertMode = false;
+function renderField(f) {
+  const wrap = document.createElement('div');
+  wrap.className = 'row'; wrap.dataset.field = f.key;
+  if (f.level === 'expert') wrap.dataset.level = 'expert';
+  const label = document.createElement('label'); label.textContent = f.label; label.style.minWidth = '210px';
+  let input;
+  if (f.type === 'bool') {
+    input = document.createElement('input'); input.type = 'checkbox';
+    wrap.appendChild(input); wrap.appendChild(label); label.style.minWidth = '0';
+  } else {
+    if (f.type === 'choice') {
+      input = document.createElement('select');
+      for (const c of f.choices) { const o = document.createElement('option'); o.value = c; o.textContent = c; input.appendChild(o); }
+    } else if (f.type === 'font') {
+      input = document.createElement('input'); input.type = 'text'; input.setAttribute('list', 'fonts-list');
+    } else if (f.type === 'color') {
+      input = document.createElement('input'); input.type = 'color';
+    } else if (f.type === 'text') {
+      input = document.createElement('textarea'); input.rows = 3;
+    } else {
+      input = document.createElement('input'); input.type = 'text';
+      if (['file', 'savefile', 'dir', 'str'].includes(f.type)) input.className = 'wide';
+    }
+    wrap.appendChild(label); wrap.appendChild(input);
+    if (['file', 'savefile', 'dir'].includes(f.type)) {
+      const b = document.createElement('button'); b.textContent = 'Choisir…';
+      b.onclick = async () => {
+        let p;
+        if (f.type === 'dir') p = await api().choose_dir();
+        else if (f.type === 'savefile') p = await api().choose_save((S.values[f.key] || '').split(/[\\/]/).pop());
+        else p = await api().choose_file(/svg/i.test(f.key) ? 'svg' : (/image|png|cover/i.test(f.key) ? 'image' : 'any'));
+        if (p) { if (OUT_KEYS.has(f.key)) outEdited.add(f.key); setValue(f.key, p); }
+      };
+      wrap.appendChild(b);
+    }
+  }
+  input.dataset.key = f.key;
+  if (f.help) { wrap.title = f.help; }
+  return wrap;
+}
+
+function buildAdvanced() {
+  const dl = document.createElement('datalist'); dl.id = 'fonts-list';
+  S.fonts.forEach(n => { const o = document.createElement('option'); o.value = n; dl.appendChild(o); });
+  document.body.appendChild(dl);
+
+  const tabs = document.getElementById('adv-tabs'), body = document.getElementById('adv-body');
+  const groups = { ...S.groups, ...SPECIAL_TABS };
+  if (typeof buildWordpressPane === 'function') groups.wordpress = 'WordPress';
+  for (const [g, title] of Object.entries(groups)) {
+    const b = document.createElement('button'); b.textContent = title; b.dataset.tab = g;
+    b.onclick = () => showTab(g); tabs.appendChild(b);
+    const pane = document.createElement('div'); pane.dataset.pane = g; pane.className = 'hidden';
+    if (g === 'abbr') pane.appendChild(buildAbbreviations());
+    else if (g === 'wordpress') pane.appendChild(buildWordpressPane());
+    else S.schema.filter(f => f.group === g).forEach(f => pane.appendChild(renderField(f)));
+    body.appendChild(pane);
+  }
+  bind(body);
+  showTab(Object.keys(groups)[0]);
+}
+
+function showTab(g) {
+  currentTab = g;
+  document.querySelectorAll('#adv-body [data-pane]').forEach(p => p.classList.toggle('hidden', p.dataset.pane !== g));
+  document.querySelectorAll('#adv-tabs button').forEach(b => b.style.borderColor = b.dataset.tab === g ? 'var(--accent)' : '');
+}
+function openAdvancedFor(el) {
+  document.getElementById('advanced').classList.remove('hidden');
+  const pane = el.closest('[data-pane]'); if (pane) showTab(pane.dataset.pane);
+}
+function closeAdvanced() { document.getElementById('advanced').classList.add('hidden'); }
+
+function refreshVisibility() {
+  document.querySelectorAll('#adv-body [data-field]').forEach(w => {
+    const f = S.schema.find(x => x.key === w.dataset.field);
+    let show = true;
+    if (f.level === 'expert' && !expertMode) show = false;
+    if (f.visible_if && S.values[f.visible_if.key] !== f.visible_if.equals) show = false;
+    w.classList.toggle('hidden', !show);
+  });
+  // un onglet sans champ visible est masqué
+  document.querySelectorAll('#adv-tabs button').forEach(b => {
+    const pane = document.querySelector(`#adv-body [data-pane="${b.dataset.tab}"]`);
+    const fields = pane ? pane.querySelectorAll('[data-field]') : [];
+    const any = !fields.length || [...fields].some(w => !w.classList.contains('hidden'));
+    b.classList.toggle('hidden', !any);
+  });
+  if (currentTab) {
+    const cur = document.querySelector(`#adv-tabs button[data-tab="${currentTab}"]`);
+    if (cur && cur.classList.contains('hidden')) {
+      const first = document.querySelector('#adv-tabs button:not(.hidden)'); if (first) showTab(first.dataset.tab);
+    }
+  }
+}
+
+// ---- abréviations ----
+S.abbrState = {};
+function buildAbbreviations() {
+  const box = document.createElement('div');
+  const top = document.createElement('div'); top.className = 'row';
+  for (const [label, val] of [['Tout cocher', true], ['Tout décocher', false]]) {
+    const b = document.createElement('button'); b.textContent = label;
+    b.onclick = () => box.querySelectorAll('input[type=checkbox]').forEach(c => { c.checked = val; S.abbrState[c.dataset.abbr] = val; });
+    top.appendChild(b);
+  }
+  box.appendChild(top);
+  for (const [k, v] of Object.entries(S.abbreviations)) {
+    S.abbrState[k] = v.enabled;
+    const row = document.createElement('div'); row.className = 'row';
+    const c = document.createElement('input'); c.type = 'checkbox'; c.checked = v.enabled; c.dataset.abbr = k;
+    c.onchange = () => { S.abbrState[k] = c.checked; };
+    const l = document.createElement('label'); l.textContent = v.description;
+    row.appendChild(c); row.appendChild(l); box.appendChild(row);
+  }
+  return box;
+}
+function collectExtras() {
+  const extras = { abbreviations_enabled: { ...S.abbrState } };
+  if (typeof collectWordpress === 'function') extras.wordpress = collectWordpress();
+  return extras;
+}
+
+// ---- import / export / reset ----
+function applyValues(partial) {
+  for (const [k, v] of Object.entries(partial)) {
+    if (k === 'abbreviations_enabled') {
+      for (const [a, on] of Object.entries(v)) {
+        S.abbrState[a] = on;
+        const c = [...document.querySelectorAll('input[data-abbr]')].find(x => x.dataset.abbr === a); if (c) c.checked = on;
+      }
+    } else if (k === 'wordpress') {
+      if (typeof applyWordpress === 'function') applyWordpress(v);
+    } else if (k in S.defaults && k !== 'input_file' && k !== 'input_file_2') {
+      if (OUT_KEYS.has(k)) outEdited.delete(k);   // une sortie importée suit le prochain fichier d'entrée
+      setValue(k, v);
+    }
+  }
+  if (partial.poster_title) titleEdited = true;
+  if (partial.input_file) { keepEdits = true; setInput('drop', partial.input_file); }
+  if (partial.input_file_2) setInput('drop2', partial.input_file_2);
+  refreshStep2(); refreshVisibility();
+}
+async function doImport() {
+  const r = await api().import_config();
+  if (!r) return;
+  if (r.error) { alert(r.error); return; }
+  applyValues(r.values);
+}
+async function doExport() {
+  const r = await api().export_config(payload());
+  if (!r) return;
+  alert(r.ok ? 'Configuration enregistrée :\n' + r.path : 'Export impossible : ' + r.error);
+}
+async function showGuide() {
+  const t = await api().get_user_guide();
+  const w = document.createElement('div');
+  w.style.cssText = 'position:fixed;inset:0;background:var(--bg);z-index:20;overflow:auto;padding:24px';
+  w.innerHTML = '<button onclick="this.parentNode.remove()">✕ Fermer</button><pre style="white-space:pre-wrap;font-family:inherit"></pre>';
+  w.querySelector('pre').textContent = t;
+  document.body.appendChild(w);
+}
+
+function resetDefaults() {
+  if (!confirm('Rétablir tous les réglages d\'origine ?')) return;
+  outEdited.clear(); outDirOverride = '';
+  const keep = { input_file: S.values.input_file, input_file_2: S.values.input_file_2 };
+  if (titleEdited) keep.poster_title = S.values.poster_title;   // titre gardé seulement s'il a été saisi à la main
+  const abbr = {}; for (const [k, v] of Object.entries(S.abbreviations)) abbr[k] = v.enabled;
+  const vals = { ...S.defaults, ...keep, abbreviations_enabled: abbr, wordpress: { ...WP_DEFAULTS, page_url: WP.page_url, anciens_url: WP.anciens_url } };
+  if (!titleEdited) delete vals.poster_title;   // sinon applyValues le prendrait pour une saisie manuelle
+  applyValues(vals);
+  if (!titleEdited) autoTitle();
+}
+function initAdvanced() {
+  buildAdvanced();
+  document.getElementById('btn-advanced').onclick = () => document.getElementById('advanced').classList.toggle('hidden');
+  document.getElementById('expert-mode').onchange = e => { expertMode = e.target.checked; refreshVisibility(); };
+  refreshVisibility();
+}
+
+window.addEventListener('pywebviewready', async () => {
+  const st = await api().get_state();
+  S.schema = st.schema; S.defaults = st.defaults; S.values = { ...st.defaults };
+  S.fonts = st.fonts; S.abbreviations = st.abbreviations; S.groups = st.groups;
+  document.getElementById('version').textContent = 'v' + st.version;
+  api().get_logo(128).then(u => { if (u) { const l = document.getElementById('logo'); l.src = u; l.classList.remove('hidden'); } }).catch(() => {});
+  setTheme(st.theme);
+  document.getElementById('theme-toggle').onclick = () => {
+    const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    setTheme(t); api().set_theme(t);
+  };
+  wireDrop('drop'); wireDrop('drop2');
+  bind(document);
+  onValueChanged('summer_mode');
+  initIssue();
+  if (typeof initStep2 === 'function') initStep2();
+  if (typeof initAdvanced === 'function') initAdvanced();
+});
+</script>
+</body>
+</html>

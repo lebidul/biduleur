@@ -496,7 +496,7 @@ def _mk_style_for_kind(base: ParagraphStyle, kind: str,
     base_font = getattr(base, 'fontName', '')
     if kind == "EVENT":
         cache_key = (
-            "EVENT", base_font, font_size,
+            "EVENT", base_font, round(base.leading, 4), font_size,
             bullet_cfg.event_hanging_indent,
             bullet_cfg.bullet_text_indent,
             bullet_cfg.bullet_size_ratio,
@@ -520,7 +520,7 @@ def _mk_style_for_kind(base: ParagraphStyle, kind: str,
         ta = _ALIGNMENT_MAP.get(ds.alignment, TA_LEFT)
         ds_color = getattr(ds, "color", None) or "#000000"
         cache_key = (
-            "DATE", base_font, font_size,
+            "DATE", base_font, round(base.leading, 4), font_size,
             date_box.enabled,
             date_box.border_width,
             date_box.border_color,
@@ -553,7 +553,7 @@ def _mk_style_for_kind(base: ParagraphStyle, kind: str,
 
     if kind == "SUBFEST":
         # (Legacy) Sous-en-tête festival : italique + bold, sans puce, indent réduit, gauche
-        cache_key = ("SUBFEST", base_font, font_size,
+        cache_key = ("SUBFEST", base_font, round(base.leading, 4), font_size,
                      bullet_cfg.event_hanging_indent)
         if cache_key in _STYLE_CACHE:
             return _STYLE_CACHE[cache_key]
@@ -568,7 +568,7 @@ def _mk_style_for_kind(base: ParagraphStyle, kind: str,
     if kind == "MONTH_HEADER":
         # Séparateur de mois (mode Bidul d'été) : centré, bold, taille majorée.
         mh_size = font_size * 1.5
-        cache_key = ("MONTH_HEADER", base_font, font_size)
+        cache_key = ("MONTH_HEADER", base_font, round(base.leading, 4), font_size)
         if cache_key in _STYLE_CACHE:
             return _STYLE_CACHE[cache_key]
         style = ParagraphStyle(
@@ -592,7 +592,7 @@ def _mk_style_for_kind(base: ParagraphStyle, kind: str,
         # (≈ 4pt après le bullet character).
         ev_indent = bullet_cfg.event_hanging_indent
         cache_key = (
-            "SUBEVENT", base_font, font_size,
+            "SUBEVENT", base_font, round(base.leading, 4), font_size,
             ev_indent, bullet_cfg.bullet_size_ratio,
         )
         if cache_key in _STYLE_CACHE:
@@ -993,6 +993,44 @@ def draw_section_fixed_fs_with_tail(
         y -= ph + sa
 
     c.restoreState()
+
+
+def measure_used_height(
+        section: Section, prelude_flows: List[Paragraph], paras_text: List[str],
+        tail_flows: List[Paragraph],
+        font_name: str, font_size: float, leading_ratio: float, inner_pad: float,
+        section_name: str, spacing_policy: SpacingPolicy,
+        bullet_cfg: BulletConfig, date_box: DateBoxConfig,
+        date_style: DateStyleConfig | None = None
+) -> float:
+    """Hauteur occupée (pt) dans `section` par prélude + paragraphes + queue (même calcul que le rendu)."""
+    w, h = max(1.0, section.w - 2 * inner_pad), max(1.0, section.h - 2 * inner_pad)
+    base = paragraph_style(font_name, font_size, leading_ratio)
+    used = 0.0
+    for pf in prelude_flows or []:
+        _w, ph = pf.wrap(w, h)
+        used += ph + spacing_policy.space_after("EVENT", ph)
+    first_non_event = False
+    for raw in paras_text or []:
+        kind = _classify_paragraph(raw)
+        if kind == "IMAGE":
+            image_path = _get_image_path(raw)
+            if image_path and os.path.exists(image_path):
+                dims = _compute_image_dimensions(image_path, w, h - used, _INLINE_IMAGE_MARGIN)
+                if dims is not None:
+                    used += dims[1] + 2 * _INLINE_IMAGE_MARGIN
+            continue
+        st = _mk_style_for_kind(base, kind, bullet_cfg, date_box, font_size, date_style)
+        txt, bullet = _mk_text_for_kind(raw, kind, bullet_cfg, font_size, date_style)
+        _w, ph = Paragraph(txt, st, bulletText=bullet).wrap(w, 1e6)
+        sb = spacing_policy.space_before(kind, section_name, first_non_event)
+        if section_name == "S5" and kind == "DATE" and not first_non_event:
+            first_non_event = True
+        used += sb + ph + spacing_policy.space_after(kind, ph)
+    for tf in tail_flows or []:
+        _w, ph = tf.wrap(w, h)
+        used += ph + spacing_policy.space_after("EVENT", ph)
+    return used
 
 
 def plan_pair_with_split(

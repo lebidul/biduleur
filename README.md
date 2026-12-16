@@ -99,11 +99,8 @@ bidul/
 │       ├── glyphs.py
 │       └── fonts.py
 ├── leTruc/                      # Module 3 : L'interface graphique (GUI) qui orchestre tout.
-│   ├── main.py                  # Point d'entrée pour lancer l'interface.
-│   ├── app.py                   # Classe principale de l'application.
-│   ├── widgets.py               # Création des éléments visuels.
-│   ├── callbacks.py             # Logique des actions de l'interface.
-│   ├── _helpers.py              # Fonctions utilitaires du GUI.
+│   ├── web/                     # Interface pywebview (app.py, index.html, schema.py, service.py, configio.py).
+│   ├── _helpers.py              # run_pipeline et valeurs par défaut (sans dépendance GUI).
 │   └── assets/                  # Icônes, etc.
 ├── run_gui.py                   # Script simple pour lancer l'interface graphique.
 ├── requirements.txt
@@ -137,6 +134,8 @@ C'est la méthode recommandée pour la plupart des utilisateurs. Exécutez simpl
 ```bash
 python run_gui.py
 ```
+
+Prérequis Windows : runtime WebView2 (déjà présent sur Windows 11 ; sur Windows 10, installer « Evergreen WebView2 Runtime » de Microsoft).
 
 ### Utilisation en Ligne de Commande (CLI)
 

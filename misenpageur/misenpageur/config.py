@@ -79,6 +79,12 @@ class Config:
     font_size_forced: float = 10.0
     font_size_min: float = 8.0
     font_size_max: float = 12.0
+    # Recherche de la taille optimale (pages 1-2) : précision, plage et pas du balayage vers le haut
+    font_fit_epsilon: float = 0.005
+    font_fit_scan_range: float = 0.4
+    font_fit_scan_step: float = 0.02
+    leading_stretch_enabled: bool = True
+    leading_stretch_max: float = 0.05
     leading_ratio: float = 1.15
     inner_padding: float = 10.0
     split_min_gain_ratio: float = 0.10

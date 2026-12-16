@@ -19,7 +19,7 @@ Input (CSV/XLS) → [BIDULEUR] → HTML → [MISENPAGEUR] → PDF/SVG/PNG
 |--------|---------|
 | **biduleur/** | Data parsing & HTML generation from Excel/CSV |
 | **misenpageur/** | Layout engine & PDF/SVG rendering (ReportLab) |
-| **leTruc/** | Tkinter GUI application |
+| **leTruc/** | pywebview GUI (HTML/JS, WebView2 on Windows) |
 | **publisher/** | Social media automation (Instagram, Facebook) |
 | **indexer/** | OCR pipeline for PDF archive extraction |
 | **indexer_ia/** | AI-enhanced OCR with Google Drive integration |
@@ -62,11 +62,16 @@ pyinstaller bidul.spec --clean --noconfirm
 | `misenpageur/misenpageur/config.py` | Config dataclass with YAML loading |
 | `misenpageur/misenpageur/font_discovery.py` | Dynamic system font discovery (TTF scanner) |
 | `misenpageur/misenpageur/fonts.py` | Font registration (ReportLab TTFont) |
-| `leTruc/app.py` | Main GUI application class |
-| `leTruc/callbacks.py` | GUI event handlers |
-| `leTruc/widgets.py` | Custom Tkinter widgets |
+| `leTruc/web/app.py` | pywebview entry point + `Api` exposed to the page |
+| `leTruc/web/index.html` | Single-page UI (HTML/CSS/JS) |
+| `leTruc/web/schema.py` | Settings schema (fields, defaults, advanced panel) |
+| `leTruc/web/service.py` | Payload validation, paths, run manager, template copy |
+| `leTruc/web/configio.py` | Config JSON import/export (maps legacy keys: `generate_svg`, `_generate_html`) |
+| `leTruc/_helpers.py` | `run_pipeline` and config defaults (no GUI dependency) |
 | `cli.py` | Main CLI entry point |
 | `run_gui.py` | GUI launcher script |
+
+Output checkboxes (main screen): `print_pdf` = "Fichiers d'impression (pdf + .svg)" (default on), `generate_agenda_html` = "Agenda HTML". Advanced › Sorties: `svg_pdf` (→ `svg_for_pdf`), `generate_html` (intermediate HTML). `generate_svg` is derived in `service.build_pipeline_kwargs`.
 
 ## Code Conventions
 
@@ -115,7 +120,7 @@ Fonts are discovered dynamically at runtime via `font_discovery.py`:
 ### Core
 - **Data**: pandas, openpyxl, beautifulsoup4
 - **Rendering**: reportlab, Pillow, PyYAML, lxml, svglib
-- **GUI**: tkinterdnd2
+- **GUI**: pywebview (WebView2 runtime on Windows)
 - **External**: pdf2svg (for SVG export)
 
 ### Optional (for extended modules)

@@ -1,3 +1,40 @@
+# Bidul v2.0.0 - Nouvelle interface Le Truc (pywebview)
+
+## ✨ Nouveautés
+*   Le Truc est désormais une interface web embarquée (pywebview, HTML/JS) : écrans ① fichier, ② couverture et sorties, ③ création, thème clair/sombre, réglages avancés générés depuis le schéma, mode expert, import/export de config, blocs repliés Stories Instagram et WordPress, guide utilisateur intégré.
+*   Liens « modèle CSV / XLSX » dans l'écran ① pour télécharger les modèles de tableau.
+*   Prérequis Windows : runtime WebView2 (présent sur Windows 11 ; à installer sur Windows 10).
+
+## 🗓 Année, mois et numéro du Bidul (écran ①)
+*   Trois champs déduits du nom du fichier (AAAAMM_…), modifiables ; une saisie manuelle n'est pas écrasée avant le changement de fichier. Le numéro tient compte du Bidul d'été (juillet + août = un seul numéro ; repère : janvier 2026 = n° 309).
+*   Ils alimentent le titre par défaut du poster (« Le Bidul décembre 2026 »), l'URL de l'article WordPress et le numéro WordPress (le champ du bloc WordPress disparaît). Non enregistrés dans la config exportée.
+
+## 📐 Auto-fit pages 1-2 : étirement de l'interligne
+*   Une fois la taille de police choisie (mode auto uniquement), l'interligne peut être étiré jusqu'à +5 % (`leading_stretch_max`, désactivable via `leading_stretch_enabled: false`) pour absorber la place restante en bas des colonnes ; seul l'interligne change, les espacements restent identiques. Diagnostic : `report["leading_stretch"]`.
+*   Correctif : le cache de styles de paragraphe (`_STYLE_CACHE`) ignorait l'interligne et pouvait fausser les simulations successives à interligne différent.
+
+*   Auto-fit plus fin : précision de la bissection 0,1 → 0,005 pt, puis balayage vers le haut pour récupérer une taille plus grande malgré la non-monotonie (clés `font_fit_epsilon`, `font_fit_scan_range`, `font_fit_scan_step`). La taille retournée est exactement une valeur testée par la simulation.
+*   Filet de sécurité : si le vrai plan laisse des paragraphes non placés avec l'étirement, retour à l'interligne normal (`leading_stretch` = 1.0, avertissement dans le log).
+
+## 🖼 Divers
+*   Stories Instagram : correctif quand `cover_image` est vide (`image_builder`).
+*   Logo des Arts Services dans l'en-tête de l'interface.
+*   Titre du poster sans accents (police sans accents).
+
+## 🧹 Retrait de Tkinter
+*   Suppression de l'ancienne interface Tkinter (`leTruc/app.py`, `widgets.py`, `callbacks.py`, `tooltips.py`, `victory.py`, `wordpress_panel.py`, `menu.py`, `main.py`) et de la dépendance `tkinterdnd2`.
+*   `leTruc/_helpers.py` n'importe plus `tkinter`.
+
+## 🔧 Sorties et réglages (écran ②)
+*   « PDF d'impression » et « SVG éditables (Inkscape) » sont fusionnés en une case **« Fichiers d'impression (pdf + .svg) »**, cochée par défaut.
+*   « Fichiers HTML » devient **« Agenda HTML »** (décochée par défaut). Le HTML intermédiaire devient une case de ⚙ Réglages avancés › Sorties, ainsi que « Créer aussi les SVG du PDF normal » (décochée par défaut).
+*   « Auteur de la photo » devient « Auteur(e) de la couv ».
+*   `run_pipeline` : deux paramètres additifs, `generate_agenda_html` (None = suit `generate_html`) et `svg_for_pdf` (True par défaut) ; comportement inchangé pour les anciens appels.
+*   Les anciens `config.json` restent importables (`generate_svg` → SVG du PDF normal, `_generate_html` → agenda + HTML intermédiaire).
+*   Corrections : les SVG ours/logos par défaut ne sont plus vidés en mode debug, couleur de boîte de date alignée sur config.yml, disposition de logos « optimise », version affichée alignée, identifiants WordPress mémorisés seulement quand la création démarre.
+
+---
+
 # Bidul v1.10.0 - Publication de l'agenda directement sur WordPress
 
 ## ✨ Nouveautés

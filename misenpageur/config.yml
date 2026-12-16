@@ -34,6 +34,15 @@ font_size_min: 5
 font_size_max: 30.0
 font_size_mode: auto
 font_size_forced: 7.9
+# Auto-fit pages 1-2 : précision de la bissection (pt), puis balayage vers le haut
+# (plage et pas en pt) pour rattraper la non-monotonie. Ancien comportement : 0.1 / 0 / 0.02.
+font_fit_epsilon: 0.005
+font_fit_scan_range: 0.4
+font_fit_scan_step: 0.02
+# Auto-fit pages 1-2 : une fois la taille choisie, étire l'interligne (facteur <= 1 + max)
+# pour absorber la place restante. Désactiver : enabled false ou max 0.
+leading_stretch_enabled: true
+leading_stretch_max: 0.05
 leading_ratio: 1.12
 
 # =========================
