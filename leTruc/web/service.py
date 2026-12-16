@@ -188,7 +188,7 @@ class RunManager:
         def work():
             try:
                 self._runner(q, stop_event=self._stop, **kwargs)
-            except Exception:
+            except BaseException:  # y compris SystemExit : ne jamais mourir en silence
                 log.exception("Échec du pipeline")
                 q.put(("final", False, "Erreur inattendue :\n" + traceback.format_exc()))
             finally:

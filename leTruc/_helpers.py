@@ -727,6 +727,13 @@ def run_pipeline(
         import traceback
         status_queue.put(('final', False, f"{type(e).__name__}: {e}\n\n{traceback.format_exc()}"))
 
+    except BaseException as e:
+        # SystemExit / KeyboardInterrupt levés par une bibliothèque : sans ce filet le thread
+        # meurt en silence (log fermé, aucun message). On les rend visibles.
+        log.error("Arrêt inattendu du pipeline (%s).", type(e).__name__, exc_info=True)
+        import traceback
+        status_queue.put(('final', False, f"Arrêt inattendu ({type(e).__name__}) : {e}\n\n{traceback.format_exc()}"))
+
     finally:
         if debug_mode:
             logger.shutdown_logger()
