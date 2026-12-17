@@ -8,6 +8,23 @@ import json
 # Garder une référence au gestionnaire de fichier pour pouvoir le fermer
 file_handler = None
 
+def _make_streams_safe() -> None:
+    """Rend stdout/stderr tolerants aux caracteres non encodables (ex. emoji sous cp1252).
+
+    Sans cela, un log contenant un emoji leve UnicodeEncodeError dans le gestionnaire console ;
+    le gestionnaire d'erreurs du logging plante a son tour en ecrivant sur stderr, et l'exception
+    remonte dans le pipeline (observe dans l'exe Windows).
+    """
+    for name in ("stdout", "stderr"):
+        stream = getattr(sys, name, None)
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            try:
+                reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
+
+
 def setup_logger(log_dir: Optional[str] = None, level=logging.INFO):
     """
     Configure le logger racine.
@@ -31,9 +48,11 @@ def setup_logger(log_dir: Optional[str] = None, level=logging.INFO):
         root_logger.removeHandler(handler)
 
     # 1. Handler pour la console (toujours activé)
-    stream_handler = logging.StreamHandler(sys.stdout)
-    stream_handler.setFormatter(formatter)
-    root_logger.addHandler(stream_handler)
+    _make_streams_safe()
+    if sys.stdout is not None:  # exe sans console : pas de flux
+        stream_handler = logging.StreamHandler(sys.stdout)
+        stream_handler.setFormatter(formatter)
+        root_logger.addHandler(stream_handler)
 
     # 2. Handler pour le fichier (activé seulement si log_dir est fourni)
     if log_dir:
