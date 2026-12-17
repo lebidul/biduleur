@@ -49,6 +49,16 @@ def get_resource_path(relative_path):
     return os.path.join(base_path, relative_path)
 
 
+def _trace(msg: str) -> None:
+    """Jalon écrit directement dans %TEMP%/bidul_trace.log (sans passer par logging). Ne lève jamais."""
+    try:
+        import datetime, tempfile
+        with open(os.path.join(tempfile.gettempdir(), "bidul_trace.log"), "a", encoding="utf-8") as f:
+            f.write(f"{datetime.datetime.now():%H:%M:%S} {msg}\n")
+    except Exception:
+        pass
+
+
 def _ensure_parent_dir(path: str):
     if path: Path(path).parent.mkdir(parents=True, exist_ok=True)
 
@@ -285,6 +295,7 @@ def run_pipeline(
     _temp_html_files = []  # v1.5.2 : Fichiers HTML temporaires à nettoyer
 
     try:
+        _trace('debut run_pipeline')
         check_stop_requested(stop_event)  # v1.4.3 : Vérifier avant de commencer
         status_queue.put(('status', "Préparation...", 0, None))
 
@@ -435,9 +446,12 @@ def run_pipeline(
                 log.warning(f"Erreur lors de l'application des abréviations: {e}", exc_info=True)
         # ==================== FIN ABRÉVIATIONS ====================
 
+        _trace('apres abreviations')
         defaults = _project_defaults()
         project_root, cfg_path, lay_path = defaults["root"], defaults["config"], defaults["layout"]
+        _trace(f'config: {cfg_path}')
         cfg = Config.from_yaml(cfg_path)
+        _trace('config chargee')
 
         cfg.project_root = project_root
         cfg.input_file = input_file  # Fichier d'entrée Excel/CSV
@@ -518,7 +532,9 @@ def run_pipeline(
         cfg.stories['background_image'] = stories_bg_image
 
         check_stop_requested(stop_event)  # v1.4.3
+        _trace('layout...')
         final_layout_path = build_layout_with_margins(lay_path, cfg)
+        _trace('layout ok')
         lay = Layout.from_yaml(final_layout_path)
 
         split_pdf_files = []  # v1.4.5 : Liste des fichiers PDF séparés
@@ -526,7 +542,9 @@ def run_pipeline(
             check_stop_requested(stop_event)  # v1.4.3
             current_step += 1
             status_queue.put(('status', f"Étape {current_step}/{total_steps} : Création du PDF...", current_step, None))
+            _trace('build_pdf...')
             report = build_pdf(project_root, cfg, lay, out_pdf, cfg_path, paras)
+            _trace('build_pdf ok')
 
             # v1.4.5 : Split PDF si demandé
             if split_pdf:
@@ -723,11 +741,14 @@ def run_pipeline(
         status_queue.put(('final', False, user_message))
 
     except Exception as e:
-        log.error("Une erreur inattendue est survenue.", exc_info=True)
         import traceback
+        _trace("EXC " + traceback.format_exc())
+        log.error("Une erreur inattendue est survenue.", exc_info=True)
         status_queue.put(('final', False, f"{type(e).__name__}: {e}\n\n{traceback.format_exc()}"))
 
     except BaseException as e:
+        import traceback
+        _trace("BASEEXC " + traceback.format_exc())
         # SystemExit / KeyboardInterrupt levés par une bibliothèque : sans ce filet le thread
         # meurt en silence (log fermé, aucun message). On les rend visibles.
         log.error("Arrêt inattendu du pipeline (%s).", type(e).__name__, exc_info=True)
@@ -735,6 +756,7 @@ def run_pipeline(
         status_queue.put(('final', False, f"Arrêt inattendu ({type(e).__name__}) : {e}\n\n{traceback.format_exc()}"))
 
     finally:
+        _trace("finally run_pipeline")
         if debug_mode:
             logger.shutdown_logger()
         if final_layout_path and os.path.exists(final_layout_path) and Path(final_layout_path).name.endswith(".yml"):
