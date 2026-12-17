@@ -197,6 +197,17 @@ def test_run_manager_sans_final_en_emet_un():
     assert mgr.running is False
 
 
+def test_run_manager_systemexit_du_runner_est_rapporte():
+    def runner(q, stop_event=None, **kw):
+        raise SystemExit(2)
+    events, done = [], threading.Event()
+    mgr = service.RunManager(runner=runner)
+    mgr.start({}, lambda ev: (events.append(ev), ev["type"] == "final" and done.set()))
+    assert done.wait(5)
+    assert events[-1]["ok"] is False and "SystemExit" in events[-1]["message"]
+    assert mgr.running is False
+
+
 def test_run_manager_elague_les_threads_termines():
     mgr = service.RunManager(runner=lambda q, stop_event=None, **kw: q.put(("final", True, "ok")))
     for _ in range(3):

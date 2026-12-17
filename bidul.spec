@@ -37,7 +37,12 @@ if sys.platform == "win32":
     # non ramenés par collect_all) -> à déclarer, sinon ImportError au run.
     hiddenimports += ["clr", "clr_loader", "webview.platforms.edgechromium"]
 # Collecter proprement le paquet webview (binaires / data cachés).
-for pkg in ("webview",):
+# pythonnet / clr_loader : DLL (Python.Runtime.dll, ClrLoader.dll...) a embarquer,
+# sinon "Failed to resolve Python.Runtime.Loader.Initialize" au lancement de l'exe.
+_pkgs = ["webview"]
+if sys.platform == "win32":
+    _pkgs += ["pythonnet", "clr_loader"]
+for pkg in _pkgs:
     d, b, h = collect_all(pkg)
     datas += d; binaries += b; hiddenimports += h
 
