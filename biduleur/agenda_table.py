@@ -283,13 +283,24 @@ def render_html(events: list[dict], brefs: list[dict], title: str) -> str:
 
 
 def render_agenda_table(input_file: str, filename_2: str | None = None,
-                        lieux_csv: Path = LIEUX_CSV) -> tuple[str, dict]:
+                        lieux_csv: Path = LIEUX_CSV,
+                        period: tuple[int, int] | None = None) -> tuple[str, dict]:
     """Fragment HTML prêt à coller dans un bloc « HTML personnalisé » + statistiques.
 
     filename_2 : 2ᵉ fichier optionnel (Bidul d'été, 2 mois sur une même page).
+    period : (année, mois) saisis à la main, prioritaires sur le nom du fichier (1er fichier).
     """
     files = [input_file] + ([filename_2] if filename_2 else [])
-    periods = [_year_month(f) for f in files]
+    if period:
+        periods = [period]
+        if filename_2:
+            try:
+                periods.append(_year_month(filename_2))
+            except ValueError:  # 2ᵉ fichier non reconnu : mois suivant
+                y, m = period
+                periods.append((y + (m == 12), m % 12 + 1))
+    else:
+        periods = [_year_month(f) for f in files]
     records = read_and_sort_file(input_file, filename_2=filename_2)
     if records is None:
         raise ValueError("Lecture du fichier impossible")
