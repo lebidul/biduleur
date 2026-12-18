@@ -1,3 +1,13 @@
+# Bidul v2.0.1 - Logo Portland Pub
+
+## 🖼 Logos des partenaires
+*   Le logo du **Portland Pub** remplace celui de blueZinc dans l'ours et sur le poster, en version normale et en version impression (niveaux de gris). Lien : https://www.instagram.com/portland.pub
+*   Poster : le Portland Pub et la Cave de Pedro échangent leur place pour l'équilibre visuel.
+*   Correctif : le lien du logo Syncope Prod pointait vers la page blueZinc.
+*   `PortlandPub.png` remplace `BlueZinc.png` dans les dossiers de logos (`logos`, `logos.vectorized`, `logos.editionP1`, `logos.v0`, `logos.impression`) ; liens mis à jour dans `config.yml`.
+
+---
+
 # Bidul v2.0.0 - Nouvelle interface Le Truc (pywebview)
 
 ## ✨ Nouveautés

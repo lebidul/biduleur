@@ -14,7 +14,7 @@ from .inputcheck import check_input_file
 log = logging.getLogger(__name__)
 _WEB = Path(__file__).parent / "index.html"
 _INPUT_EXTS = {".xlsx", ".xls", ".csv"}
-_FALLBACK_VERSION = "2.0.0"  # aligné sur l'en-tête de RELEASE_NOTES.md
+_FALLBACK_VERSION = "2.0.1"  # aligné sur l'en-tête de RELEASE_NOTES.md
 
 
 def _app_version() -> str:
