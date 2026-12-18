@@ -196,8 +196,8 @@ packing_strategy:
   sort_algo: 'WIDTH'
 
 logo_hyperlinks:
-- image: "BlueZinc.png"
-  href: "https://www.facebook.com/bluezincbar/?locale=fr_FR"
+- image: "PortlandPub.png"
+  href: "https://www.instagram.com/portland.pub"
 - image: "BrasserieSeptante-Deux.png"
   href: "https://www.brasserieseptantedeux.com/"
 - image: "Bulle.png"
