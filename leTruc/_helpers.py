@@ -256,6 +256,8 @@ def run_pipeline(
         cucaracha_font_size_mode: str = "fixed",
         cucaracha_font_size_min: float = 5.0,
         cucaracha_font_size_max: float = 20.0,
+        issue_year: int | None = None,   # année/mois saisis à l'écran ① : prioritaires sur le nom du fichier
+        issue_month: int | None = None,
 ) -> tuple[bool, str]:
     debug_dir = None
     if debug_mode:
@@ -346,15 +348,19 @@ def run_pipeline(
         output_html_file(html_body_bidul, original_file_name=input_file, output_filename=out_html)
         # agenda.html : tableau filtrable (fragment à coller dans un bloc « HTML
         # personnalisé » WordPress), lieux enrichis via biduleur/data/lieu.csv.
-        from biduleur.agenda_table import render_agenda_table
-        try:
-            wp_html, _agenda_stats = render_agenda_table(
-                input_file, (input_file_2 if (summer_mode and input_file_2) else None))
-        except ValueError as e:
-            status_queue.put(('final', False, str(e)))
-            return
-        with open(out_agenda_html, 'w', encoding='utf-8') as f:
-            f.write(wp_html)
+        # Nécessite le mois : uniquement si l'agenda est gardé ou publié.
+        wp_html = ""
+        if keep_agenda_html or wordpress_publish:
+            from biduleur.agenda_table import render_agenda_table
+            try:
+                wp_html, _agenda_stats = render_agenda_table(
+                    input_file, (input_file_2 if (summer_mode and input_file_2) else None),
+                    period=(issue_year, issue_month) if (issue_year and issue_month) else None)
+            except ValueError as e:
+                status_queue.put(('final', False, str(e)))
+                return
+            with open(out_agenda_html, 'w', encoding='utf-8') as f:
+                f.write(wp_html)
 
         # v1.10.0 : publication WordPress ; un échec n'empêche pas la suite (PDF, etc.)
         wordpress_line = ""
@@ -594,7 +600,7 @@ def run_pipeline(
             status_queue.put(('status', "Publication du numéro sur WordPress...", None))
             issue_cfg = wordpress_issue['cfg']
             try:
-                year, month = _year_month(input_file)
+                year, month = (issue_year, issue_month) if (issue_year and issue_month) else _year_month(input_file)
                 issue_lines = publish_issue(issue_cfg, year, month, wordpress_issue['number'], out_pdf, cover_image,
                                             wordpress_issue['article'], wordpress_issue['anciens'],
                                             wordpress_issue.get('slug'))
