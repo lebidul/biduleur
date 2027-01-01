@@ -18,8 +18,9 @@ from PIL import Image, ImageDraw, ImageFont
 from .config import Config, StoryConfig
 from .textflow import _is_event, _strip_leading_bullet, _MONTH_HEADER_RE
 
-# Préfixes des événements de sous-groupe de festival : à traiter comme des événements
-_STORY_EVENT_MARKERS = ("{{SUBEV}}", "{{SUBFEST}}")
+# Marqueurs des sous-niveaux d'un festival → niveau d'affichage
+_STORY_MARKER_LEVELS = {"{{SUBEV2}}": 3, "{{SUBVENUE}}": 2, "{{SUBEV}}": 2, "{{SUBFEST}}": 1}
+_STORY_BULLETS = {1: "□", 2: "▸", 3: "•"}
 
 
 # --- Fonctions utilitaires ---
@@ -156,10 +157,10 @@ def _wrap_measured(text: str, font: ImageFont.FreeTypeFont, max_width: int) -> L
     return lines or [""]
 
 
-def _group_agenda_days(paragraphs: List[str]) -> List[tuple[str, List[str]]]:
-    """Regroupe les paragraphes en (titre du jour, [événements]). Les événements
+def _group_agenda_days(paragraphs: List[str]) -> List[tuple[str, List[tuple[int, str]]]]:
+    """Regroupe les paragraphes en (titre du jour, [(niveau, texte)]). Les événements
     placés avant le premier titre sont rattachés à un titre vide."""
-    days: List[tuple[str, List[str]]] = []
+    days: List[tuple[str, List[tuple[int, str]]]] = []
     for para_html in paragraphs:
         text = _clean_html_for_pillow(para_html)
         if text.startswith("{{IMG:"):
@@ -167,14 +168,27 @@ def _group_agenda_days(paragraphs: List[str]) -> List[tuple[str, List[str]]]:
         month = _MONTH_HEADER_RE.match(text)
         if month:
             days.append((month.group(1).upper(), []))
-        elif _is_event(para_html) or text.startswith(_STORY_EVENT_MARKERS):
+        elif _is_event(para_html) or text.startswith(tuple(_STORY_MARKER_LEVELS)):
             if not days:
                 days.append(("", []))
-            text = text.removeprefix("{{SUBEV}}").removeprefix("{{SUBFEST}}").strip()
-            days[-1][1].append(_strip_leading_bullet(text))
+            level = 1
+            for marker, marker_level in _STORY_MARKER_LEVELS.items():
+                if text.startswith(marker):
+                    level, text = marker_level, text.removeprefix(marker).strip()
+                    break
+            days[-1][1].append((level, _strip_leading_bullet(text)))
         else:
             days.append((text.upper(), []))
     return days
+
+
+def _chain_height(items: list, i: int) -> float:
+    """Hauteur de l'item `i` et de la chaîne d'en-têtes qui le suit jusqu'au 1er évènement."""
+    height = items[i][2]
+    while i + 1 < len(items) and items[i + 1][3] > items[i][3]:
+        i += 1
+        height += items[i][2]
+    return height
 
 
 def _create_story_agenda(cfg: StoryConfig, paragraphs: List[str]):
@@ -186,6 +200,7 @@ def _create_story_agenda(cfg: StoryConfig, paragraphs: List[str]):
     """
     font_date = _get_font(cfg.agenda_font_name, int(cfg.agenda_font_size * 1.2))
     font_event = _get_font(cfg.agenda_font_name, cfg.agenda_font_size)
+    font_bullet = _get_font("DejaVu Sans", cfg.agenda_font_size)  # ▸ et • absents de certaines polices
     text_color = cfg.text_color
 
     margin = cfg.margin
@@ -206,9 +221,9 @@ def _create_story_agenda(cfg: StoryConfig, paragraphs: List[str]):
         lines = _wrap_measured(title, font_date, content_width)
         return ("date", lines, len(lines) * date_line_h + date_after)
 
-    def _event_item(text: str):
-        lines = _wrap_measured(text, font_event, event_width)
-        return ("event", lines, len(lines) * event_line_h + event_gap)
+    def _event_item(level: int, text: str):
+        lines = _wrap_measured(text, font_event, event_width - (level - 1) * indent)
+        return ("event", lines, len(lines) * event_line_h + event_gap, level)
 
     pages: List[List[tuple]] = [[]]
     used = 0.0  # hauteur utilisée sur la page courante
@@ -220,7 +235,7 @@ def _create_story_agenda(cfg: StoryConfig, paragraphs: List[str]):
 
     for title, events in _group_agenda_days(paragraphs):
         date_item = _date_item(title) if title else None
-        event_items = [_event_item(e) for e in events]
+        event_items = [_event_item(*e) for e in events]
         gap = day_gap if (pages[-1] and date_item) else 0
         block_h = gap + (date_item[2] if date_item else 0) + sum(i[2] for i in event_items)
 
@@ -231,7 +246,7 @@ def _create_story_agenda(cfg: StoryConfig, paragraphs: List[str]):
 
         if date_item:
             # Un titre ne reste jamais seul en bas de page : il doit tenir avec son 1er événement.
-            first_chunk = date_item[2] + (event_items[0][2] if event_items else 0)
+            first_chunk = date_item[2] + (_chain_height(event_items, 0) if event_items else 0)
             if pages[-1] and used + gap + first_chunk > avail:
                 _new_page()
                 gap = 0
@@ -240,8 +255,9 @@ def _create_story_agenda(cfg: StoryConfig, paragraphs: List[str]):
             pages[-1].append(date_item)
             used += gap + date_item[2]
 
-        for item in event_items:
-            if used + item[2] > avail and pages[-1]:
+        for idx, item in enumerate(event_items):
+            # Un en-tête ne reste pas seul en bas d'image
+            if used + _chain_height(event_items, idx) > avail and pages[-1]:
                 _new_page()
                 if title:  # rappel du jour en tête de page
                     cont = _date_item(f"{title} (SUITE)")
@@ -268,10 +284,13 @@ def _create_story_agenda(cfg: StoryConfig, paragraphs: List[str]):
                     y += date_line_h
                 y += date_after
             else:
+                level = item[3]
+                x = margin + (level - 1) * indent
                 for n, line in enumerate(item[1]):
                     if n == 0:
-                        draw.text((margin, y), "□", font=font_event, fill=text_color)
-                    draw.text((margin + indent, y), line, font=font_event, fill=text_color)
+                        draw.text((x, y), _STORY_BULLETS[level],
+                                  font=font_event if level == 1 else font_bullet, fill=text_color)
+                    draw.text((x + indent, y), line, font=font_event, fill=text_color)
                     y += event_line_h
                 y += event_gap
 

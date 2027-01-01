@@ -764,7 +764,7 @@ def render_wordpress_agenda(filename: str, filename_2: str = None,
 def _prettify_agenda_html(body: str) -> str:
     """
     Transforme le body brut de l'agenda en HTML prêt-à-coller dans WordPress :
-    - remplace les placeholders internes ({{SUBEV}}, {{MONTH:NOM}})
+    - remplace les placeholders internes ({{SUBEV}}, {{SUBVENUE}}, {{SUBEV2}}, {{MONTH:NOM}})
     - grossit et colore les en-têtes de date
     - transforme les séparateurs de mois en gros bandeaux
     Les styles sont INLINE pour survivre à un copier-coller ou à un éditeur
@@ -799,12 +799,14 @@ def _prettify_agenda_html(body: str) -> str:
         body,
     )
 
-    # 3) Sous-events festival : {{SUBEV}} → indentation + puce ▸
-    body = body.replace(
-        '{{SUBEV}}',
-        '<span style="display:inline-block;width:2.2em">&nbsp;</span>'
-        '<span style="color:#b8860b;font-weight:bold">▸</span>&nbsp;'
-    )
+    # 3) Sous-niveaux festival : indentation + puce
+    for marker, width, bullet in (('{{SUBEV}}', '2.2em', '▸'), ('{{SUBVENUE}}', '2.2em', '▸'),
+                                  ('{{SUBEV2}}', '4em', '•')):
+        body = body.replace(
+            marker,
+            f'<span style="display:inline-block;width:{width}">&nbsp;</span>'
+            f'<span style="color:#b8860b;font-weight:bold">{bullet}</span>&nbsp;'
+        )
 
     # 4) Sous-en-tête de festival (rare mais possible)
     body = body.replace('{{SUBFEST}}', '')
