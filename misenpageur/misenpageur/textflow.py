@@ -9,7 +9,7 @@ from typing import List, Tuple, Optional
 from PIL import Image
 
 from reportlab.pdfgen import canvas
-from reportlab.platypus import Paragraph, Frame, Spacer
+from reportlab.platypus import Paragraph, Frame, Spacer, Flowable
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.colors import HexColor
 from reportlab.lib.enums import TA_JUSTIFY, TA_LEFT, TA_CENTER, TA_RIGHT
@@ -754,6 +754,40 @@ def _compute_next_para_need(
     return next_sb + next_ph + next_sa
 
 
+# Profondeur d'un paragraphe : un paragraphe suivi d'un plus profond est un en-tête
+_DEPTH = {"DATE": 0, "EVENT": 1, "SUBEVENT": 2, "SUBVENUE": 2, "SUBEVENT2": 3}
+
+
+def _is_header_of(raw: str, raw_next: str) -> bool:
+    """Vrai si `raw` ne doit pas rester seul sans `raw_next`."""
+    kind, next_kind = _classify_paragraph(raw), _classify_paragraph(raw_next)
+    if kind == "DATE" and next_kind == "IMAGE":
+        return True
+    if kind not in _DEPTH or next_kind not in _DEPTH:
+        return False
+    return _DEPTH[next_kind] > _DEPTH[kind]
+
+
+def _keep_with_next_need(
+        paras: List[str], i: int, w: float, font_size: float, base: "ParagraphStyle",
+        bullet_cfg: "BulletConfig", date_box: "DateBoxConfig",
+        date_style: "DateStyleConfig | None", spacing_policy: "SpacingPolicy",
+        section_name: str, first_non_event_seen: bool,
+) -> float:
+    """Hauteur à réserver sous `paras[i]` pour la chaîne d'en-têtes jusqu'au 1er évènement."""
+    need = 0.0
+    while i + 1 < len(paras) and _is_header_of(paras[i], paras[i + 1]):
+        next_need = _compute_next_para_need(
+            paras[i + 1], w, font_size, base, bullet_cfg, date_box, date_style,
+            spacing_policy, section_name, first_non_event_seen,
+        )
+        if next_need <= 0:
+            break
+        need += next_need
+        i += 1
+    return need
+
+
 def measure_fit_at_fs(
         c: canvas.Canvas, section: Section, paras_text: List[str],
         font_name: str, font_size: float, leading_ratio: float, inner_pad: float,
@@ -799,17 +833,13 @@ def measure_fit_at_fs(
         if (y - need) < y0:
             break
 
-        # CONTRAINTE : Empêcher qu'une DATE se retrouve seule en bas
-        # Si c'est une DATE et qu'il reste des paragraphes après (EVENT ou IMAGE)
-        if kind == "DATE" and i < len(paras_text) - 1:
-            next_raw = paras_text[i + 1]
-            next_need = _compute_next_para_need(
-                next_raw, w, font_size, base, bullet_cfg, date_box, date_style,
-                spacing_policy, section_name, first_non_event_seen_in_S5,
-            )
-            # Si on n'a pas assez de place pour la DATE + le paragraphe suivant, break
-            if next_need > 0 and (y - need - next_need) < y0:
-                break
+        # CONTRAINTE : aucun en-tête (date, festival, lieu) seul en bas
+        next_need = _keep_with_next_need(
+            paras_text, i, w, font_size, base, bullet_cfg, date_box, date_style,
+            spacing_policy, section_name, first_non_event_seen_in_S5,
+        )
+        if next_need > 0 and (y - need - next_need) < y0:
+            break
 
         # Le paragraphe peut être placé
         y -= need
@@ -876,15 +906,13 @@ def draw_section_fixed_fs_with_prelude(
         if (y - need) < y0:
             break
 
-        # CONTRAINTE : Empêcher qu'une DATE se retrouve seule en bas
-        if kind == "DATE" and i < len(paras_text) - 1:
-            next_raw = paras_text[i + 1]
-            next_need = _compute_next_para_need(
-                next_raw, w, font_size, base, bullet_cfg, date_box, date_style,
-                spacing_policy, section_name, first_non_event_seen_in_S5,
-            )
-            if next_need > 0 and (y - need - next_need) < y0:
-                break
+        # CONTRAINTE : aucun en-tête (date, festival, lieu) seul en bas
+        next_need = _keep_with_next_need(
+            paras_text, i, w, font_size, base, bullet_cfg, date_box, date_style,
+            spacing_policy, section_name, first_non_event_seen_in_S5,
+        )
+        if next_need > 0 and (y - need - next_need) < y0:
+            break
 
         # Dessiner le paragraphe
         y -= sb
@@ -960,16 +988,14 @@ def draw_section_fixed_fs_with_tail(
             c.restoreState()
             return
 
-        # CONTRAINTE : Empêcher qu'une DATE se retrouve seule en bas
-        if kind == "DATE" and i < len(paras_text) - 1:
-            next_raw = paras_text[i + 1]
-            next_need = _compute_next_para_need(
-                next_raw, w, font_size, base, bullet_cfg, date_box, date_style,
-                spacing_policy, section_name, first_non_event_seen_in_S5,
-            )
-            if next_need > 0 and (y - need - next_need) < y0:
-                c.restoreState()
-                return
+        # CONTRAINTE : aucun en-tête (date, festival, lieu) seul en bas
+        next_need = _keep_with_next_need(
+            paras_text, i, w, font_size, base, bullet_cfg, date_box, date_style,
+            spacing_policy, section_name, first_non_event_seen_in_S5,
+        )
+        if next_need > 0 and (y - need - next_need) < y0:
+            c.restoreState()
+            return
 
         # Dessiner le paragraphe
         y -= sb
@@ -1085,16 +1111,13 @@ def plan_pair_with_split(
         saA = spacing_policy.space_after(kind, ph)
         needA_full = sbA + ph + saA
         if needA_full <= remA:
-            # CONTRAINTE : Empêcher qu'une DATE se retrouve seule en bas de A
-            if kind == "DATE" and i < n - 1:
-                next_raw = paras_text[i + 1]
-                next_need = _compute_next_para_need(
-                    next_raw, wA, font_size, base, bullet_cfg, date_box, date_style,
-                    spacing_policy, nameA, first_non_event_seen_in_S5_A,
-                )
-                # Si on n'a pas assez de place pour DATE + suivant, ne pas placer la DATE dans A
-                if next_need > 0 and next_need > remA - needA_full:
-                    break
+            # CONTRAINTE : aucun en-tête (date, festival, lieu) seul en bas
+            next_need = _keep_with_next_need(
+                paras_text, i, wA, font_size, base, bullet_cfg, date_box, date_style,
+                spacing_policy, nameA, first_non_event_seen_in_S5_A,
+            )
+            if next_need > 0 and next_need > remA - needA_full:
+                break
 
             A_full.append(raw)
             remA -= needA_full
@@ -1147,16 +1170,13 @@ def plan_pair_with_split(
         saB = spacing_policy.space_after(kind, hq)
         needB = sbB + hq + saB
         if needB <= remB:
-            # CONTRAINTE : Empêcher qu'une DATE se retrouve seule en bas de B
-            if kind == "DATE" and i < n - 1:
-                next_raw = paras_text[i + 1]
-                next_need = _compute_next_para_need(
-                    next_raw, wB, font_size, base, bullet_cfg, date_box, date_style,
-                    spacing_policy, nameB, first_non_event_seen_in_S5_B,
-                )
-                # Si on n'a pas assez de place pour DATE + suivant, ne pas placer la DATE dans B
-                if next_need > 0 and next_need > remB - needB:
-                    break
+            # CONTRAINTE : aucun en-tête (date, festival, lieu) seul en bas
+            next_need = _keep_with_next_need(
+                paras_text, i, wB, font_size, base, bullet_cfg, date_box, date_style,
+                spacing_policy, nameB, first_non_event_seen_in_S5_B,
+            )
+            if next_need > 0 and next_need > remB - needB:
+                break
 
             B_full.append(raw)
             remB -= needB
@@ -1164,6 +1184,27 @@ def plan_pair_with_split(
         else:
             break
     return A_full, A_tail, B_prelude, B_full, paras_text[i:]
+
+
+class _KeepWithNextGuard(Flowable):
+    """Envoie au cadre suivant une chaîne d'en-têtes qui ne tient pas dans le cadre courant."""
+
+    def __init__(self, paragraphs: list):
+        super().__init__()
+        self.paragraphs = paragraphs
+
+    def wrap(self, availWidth, availHeight):
+        need = 0.0
+        for n, p in enumerate(self.paragraphs):
+            _w, h = p.wrap(availWidth, 1e6)
+            need += h + (p.getSpaceBefore() if n else 0)
+            if n < len(self.paragraphs) - 1:
+                need += p.getSpaceAfter()
+        self.width, self.height = (0, 0) if need <= availHeight else (availWidth, availHeight)
+        return self.width, self.height
+
+    def draw(self):
+        pass
 
 
 def _build_poster_story(
@@ -1184,7 +1225,7 @@ def _build_poster_story(
     Utilisée à la fois par la mesure et le rendu pour garantir un résultat identique.
     """
     _date_box = date_box or DateBoxConfig()
-    story: list = []
+    items: list = []
     for raw in paras_text:
         kind = _classify_paragraph(raw)
         # IMAGE et SUBFEST sont normalement filtrés en amont ; sécurité ici
@@ -1202,8 +1243,18 @@ def _build_poster_story(
                 spaceAfter=poster_cfg.date_spaceAfter,
             )
 
-        story.append(Paragraph(txt, st, bulletText=bullet))
+        items.append((raw, Paragraph(txt, st, bulletText=bullet)))
 
+    story: list = []
+    chained = False  # le paragraphe courant est déjà couvert par une garde
+    for i, (raw, para) in enumerate(items):
+        j = i
+        while j + 1 < len(items) and _is_header_of(items[j][0], items[j + 1][0]):
+            j += 1
+        if j > i and not chained:
+            story.append(_KeepWithNextGuard([p for _r, p in items[i:j + 1]]))
+        chained = j > i
+        story.append(para)
     return story
 
 
