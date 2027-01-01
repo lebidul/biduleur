@@ -5,6 +5,9 @@
 *   Rendu dans le PDF, l'affiche, les stories et l'agenda HTML.
 *   Un en-tête de date, de festival ou de lieu ne reste plus seul en bas de colonne.
 
+## 🐛 Correctifs
+*   Stories : la puce « □ » ne s'affiche plus comme un caractère manquant avec les polices qui ne la contiennent pas (ex. Bahnschrift).
+
 ---
 
 # Bidul v2.0.2 - Création du PDF sans mois/année dans le nom du fichier

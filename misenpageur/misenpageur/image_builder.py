@@ -200,7 +200,7 @@ def _create_story_agenda(cfg: StoryConfig, paragraphs: List[str]):
     """
     font_date = _get_font(cfg.agenda_font_name, int(cfg.agenda_font_size * 1.2))
     font_event = _get_font(cfg.agenda_font_name, cfg.agenda_font_size)
-    font_bullet = _get_font("DejaVu Sans", cfg.agenda_font_size)  # ▸ et • absents de certaines polices
+    font_bullet = _get_font("DejaVu Sans", cfg.agenda_font_size)  # □, ▸ et • absents de certaines polices
     text_color = cfg.text_color
 
     margin = cfg.margin
@@ -288,8 +288,7 @@ def _create_story_agenda(cfg: StoryConfig, paragraphs: List[str]):
                 x = margin + (level - 1) * indent
                 for n, line in enumerate(item[1]):
                     if n == 0:
-                        draw.text((x, y), _STORY_BULLETS[level],
-                                  font=font_event if level == 1 else font_bullet, fill=text_color)
+                        draw.text((x, y), _STORY_BULLETS[level], font=font_bullet, fill=text_color)
                     draw.text((x + indent, y), line, font=font_event, fill=text_color)
                     y += event_line_h
                 y += event_gap
