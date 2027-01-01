@@ -142,6 +142,18 @@ def _parse_bidul_event_impl(
         elif not evt_festival:
             current_subfest = None
 
+    # 2e niveau : en-tête de lieu avant le premier évènement du bloc
+    venue = event.get('_venue_fields') if festival_subgroup_enabled else None
+    if venue and event.get('_venue_first'):
+        header = (
+            f"{format_lieu(venue.get(LIEU, ''))}{format_lieu(venue.get(VILLE, ''))}"
+            f"{fmt_heure(venue.get(HORAIRE, ''))}{fmt_prix(venue.get(PRIX, ''))}"
+        ).rstrip(", ")
+        p_open = P_MD_OPEN.replace("❑ ", "")
+        header_para = f"{p_open}{{{{SUBVENUE}}}}{capfirst(header)}{P_MD_CLOSE}"
+        line_bidul += header_para
+        line_agenda += header_para
+
     # Pour la colonne info, on a besoin du premier NOM SPECTACLE
     first_spectacle_col = spectacle_col_sets[0]['spectacle'] if spectacle_col_sets else None
 
@@ -225,8 +237,16 @@ def _parse_bidul_event_impl(
     if festival_subgroup_enabled:
         # P_MD_OPEN contient "<p style=...>❑ " — on retire le bullet pour SUBEV
         p_open_subev = P_MD_OPEN.replace("❑ ", "")
-        line_bidul += f"{p_open_subev}{{{{SUBEV}}}}{string_event_bidul}{P_MD_CLOSE}"
-        line_agenda += f"{p_open_subev}{{{{SUBEV}}}}{string_event_agenda}{P_MD_CLOSE}"
+        marker = "{{SUBEV}}"
+        if venue:
+            # Évènement d'un lieu : l'heure passe en tête de ligne
+            marker = "{{SUBEV2}}"
+            hour = heure.rstrip(", ").replace(" ", "\u00A0")
+            prix_insecable = prix.replace(" ", "\u00A0")
+            body = f"{artistes_styles_str}{prix_insecable}".rstrip(", \u00A0")
+            string_event_bidul = string_event_agenda = f"{hour}\u00A0: {body}" if hour else body
+        line_bidul += f"{p_open_subev}{marker}{string_event_bidul}{P_MD_CLOSE}"
+        line_agenda += f"{p_open_subev}{marker}{string_event_agenda}{P_MD_CLOSE}"
     else:
         line_bidul += f"{P_MD_OPEN}{string_event_bidul}{P_MD_CLOSE}"
         line_agenda += f"{P_MD_OPEN}{string_event_agenda}{P_MD_CLOSE}"

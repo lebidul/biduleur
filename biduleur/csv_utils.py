@@ -11,6 +11,7 @@ from biduleur.constants import (
     COLONNE_INFO, COLONNE_FESTIVALS, detect_spectacle_columns,
 )
 from biduleur.event_utils import parse_bidul_event
+from biduleur.venue_groups import apply_venue_layout
 
 import logging  # Ajouter cet import
 
@@ -828,6 +829,16 @@ def parse_bidul(
         order = sorted(range(len(sorted_events)), key=lambda i: (eff_pos[i], i))
         sorted_events = [sorted_events[i] for i in order]
 
+        # 2e niveau : regroupement par lieu à l'intérieur de chaque groupe festival
+        def _venue_group_key(r):
+            d = r.get(DATE, '') or ''
+            f = _fest_key_for_count(r)
+            if not f or cnt[(d, f)] < 2 or d in (COLONNE_INFO, COLONNE_FESTIVALS):
+                return None
+            return d, f
+
+        sorted_events = apply_venue_layout(sorted_events, _venue_group_key, group_common)
+
     current_date = None
     current_subfest = None
     number_of_lines = 0
@@ -865,6 +876,9 @@ def parse_bidul(
                         row['_subhead_extra'] = common
                         for col in common:
                             row[col] = ''
+                    # Champs portés par l'en-tête de lieu : retirés de la ligne
+                    for col in row.get('_venue_fields') or {}:
+                        row[col] = ''
 
         # --- Marquage du mois (mode Bidul d'été) ---
         # Ignore les lignes FESTIVALS et "Coups de coeur" qui sont des sections globales.
