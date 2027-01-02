@@ -23,6 +23,7 @@ try:
     from misenpageur.misenpageur.config import Config as MPConfig
     from misenpageur.misenpageur.layout import Layout
     from misenpageur.misenpageur.pdfbuild import build_pdf
+    from misenpageur.misenpageur.html_utils import extract_paragraphs_from_html
 except Exception as e:
     print("[ERR] Impossible d'importer misenpageur.* :", e)
     print("      Vérifie le PYTHONPATH / l'installation du package misenpageur.")
@@ -42,7 +43,7 @@ def make_parser() -> argparse.ArgumentParser:
     p.add_argument("--layout", help="Chemin misenpageur/layout.yml", default="misenpageur/layout.yml")
     p.add_argument("--out", help="Chemin du PDF final (ex: misenpageur/output/bidul.cli.pdf)",
                    default="data/output/bidul.cli.pdf")
-    p.add_argument("--project-root", help="Racine projet pour misenpageur (def: dossier de la config)")
+    p.add_argument("--project-root", help="Racine projet pour misenpageur (def: racine du dépôt)")
     p.add_argument("--cover", help="Chemin image de couverture (override cover_image du config.yml)")
     p.add_argument("--no-cover", action="store_true", help="Génère un PDF sans page de couverture.")
     p.add_argument("--scribus-script", help="Chemin du script Scribus (.py) à générer")
@@ -75,9 +76,9 @@ def main(argv: list[str] | None = None) -> int:
         agenda_html = assets_dir / f"{base}.agenda.html"
 
     # 1) GÉNÉRER LES HTML (biduleur)
-    ok, res = run_biduleur(str(input_path), str(bidul_html), str(agenda_html))
+    ok, _nb_events, error = run_biduleur(str(input_path), str(bidul_html), str(agenda_html))
     if not ok:
-        print("[ERR] Échec génération HTML via biduleur :", res)
+        print("[ERR] Échec génération HTML via biduleur :", error)
         return 2
     print("[OK] HTML bidul :", bidul_html)
     print("[OK] HTML agenda:", agenda_html)
@@ -107,11 +108,13 @@ def main(argv: list[str] | None = None) -> int:
     # On fixe le PDF de sortie
     mp_cfg.output_pdf = str(out_pdf)
 
-    # project_root = dossier de la config, sauf si fourni
-    project_root = Path(args.project_root).resolve() if args.project_root else cfg_path.parent.resolve()
+    # les chemins d'assets de config.yml sont relatifs à la racine du dépôt
+    project_root = Path(args.project_root).resolve() if args.project_root else Path(__file__).resolve().parent
 
     try:
-        report = build_pdf(str(project_root), mp_cfg, mp_layout, str(out_pdf))
+        paras = extract_paragraphs_from_html(bidul_html.read_text(encoding="utf-8"))
+        out_pdf.parent.mkdir(parents=True, exist_ok=True)
+        report = build_pdf(str(project_root), mp_cfg, mp_layout, str(out_pdf), str(cfg_path), paras)
         print("[OK] PDF généré :", out_pdf)
         if report.get("unused_paragraphs"):
             print("[WARN]", report["unused_paragraphs"], "paragraphes non placés")
