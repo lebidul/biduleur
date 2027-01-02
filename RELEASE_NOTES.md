@@ -1,3 +1,11 @@
+# Bidul v2.2.0 - Texte « tel quel » et noms de lieu non coupés
+
+## ✨ Nouveautés
+*   `[[texte]]` dans une cellule : le passage s'affiche tel que saisi (ex. `Dream pop / [[Brighton]]`). Un champ entièrement entre crochets (ex. `[[Penny Arcade]]` en artiste) perd aussi le gras / l'italique automatiques ; `**gras**` et `*italique*` restent utilisables.
+*   Un nom de lieu ou de ville n'est plus coupé sur deux lignes quand le garder entier n'ajoute aucune ligne.
+
+---
+
 # Bidul v2.1.0 - Regroupement par lieu dans les festivals
 
 ## ✨ Nouveautés

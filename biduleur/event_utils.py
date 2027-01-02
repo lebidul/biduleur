@@ -13,6 +13,15 @@ def _normalized_festival(event: Dict) -> str:
     return raw
 
 
+def _venue(value) -> str:
+    """format_lieu, avec le nom balisé pour que la mise en page évite de le couper."""
+    text = format_lieu(value)
+    name = text[:-2]
+    if " " not in name:
+        return text
+    return f'<span class="lieu">{name}</span>, '
+
+
 def _format_bidul_num(val) -> str:
     """Formate la valeur de la colonne BIDUL en chaîne (entier si possible)."""
     if val is None:
@@ -130,7 +139,7 @@ def _parse_bidul_event_impl(
             extra = event.get('_subhead_extra') or {}
             if extra:
                 extra_str = (
-                    f"{format_lieu(extra.get(LIEU, ''))}{format_lieu(extra.get(VILLE, ''))}"
+                    f"{_venue(extra.get(LIEU, ''))}{_venue(extra.get(VILLE, ''))}"
                     f"{fmt_heure(extra.get(HORAIRE, ''))}{fmt_prix(extra.get(PRIX, ''))}"
                 ).rstrip(", ")
                 if extra_str:
@@ -146,7 +155,7 @@ def _parse_bidul_event_impl(
     venue = event.get('_venue_fields') if festival_subgroup_enabled else None
     if venue and event.get('_venue_first'):
         header = (
-            f"{format_lieu(venue.get(LIEU, ''))}{format_lieu(venue.get(VILLE, ''))}"
+            f"{_venue(capfirst(venue.get(LIEU, '')))}{_venue(venue.get(VILLE, ''))}"
             f"{fmt_heure(venue.get(HORAIRE, ''))}{fmt_prix(venue.get(PRIX, ''))}"
         ).rstrip(", ")
         p_open = P_MD_OPEN.replace("❑ ", "")
@@ -212,7 +221,6 @@ def _parse_bidul_event_impl(
     # event_lieu_str = capfirst(fmt_virgule(event[LIEU])) if event.get(LIEU) else ''
     event_lieu_str = capfirst(fmt_virgule(lieu)) if lieu else ''
     ville_str = capfirst(ville) if ville else ''
-    lieu_str = capfirst(lieu) if lieu else ''
 
     # Créez d'abord le bloc heure/prix
     heure_prix_block = f"{heure}{prix}"
@@ -222,9 +230,10 @@ def _parse_bidul_event_impl(
     heure_prix_insecable = heure_prix_block.replace(" ", "\u00A0")
 
     # Construction des lignes de sortie
-    string_event_bidul = f"{evenement_str}{artistes_styles_str}{lieu_str}{ville_str}{heure_prix_insecable}"
+    lieu_ville = f"{_venue(capfirst(event[LIEU]))}{_venue(capfirst(event[VILLE]))}"
+    string_event_bidul = f"{evenement_str}{artistes_styles_str}{lieu_ville}{heure_prix_insecable}"
     # string_event_agenda = f"&ensp;&##9643 {evenement_str}{artistes_styles_str}{event_lieu_str}{ville_str}{heure}{prix}{liens}"
-    string_event_agenda = f"{evenement_str}{artistes_styles_str}{lieu_str}{ville_str}{heure_prix_insecable}"
+    string_event_agenda = string_event_bidul
     string_event_bidul_post = (
         f"&ensp;&#10087 <span style=\"color:#CF8E6D\">{evenement_str}{artistes_styles}</span><br>"
         f"&nbsp{event_lieu_str}{ville_str}<br>&nbsp{heure}{prix}"
