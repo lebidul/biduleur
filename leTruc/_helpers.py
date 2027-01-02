@@ -204,6 +204,17 @@ def _load_cfg_defaults() -> dict:
     return out
 
 
+def _overflow_lines(report: dict, font_size_mode: str) -> list[str]:
+    """Ligne d'alerte (colorée par la page grâce au « ⚠ ») si du contenu manque dans le PDF."""
+    n = report.get("unused_paragraphs", 0)
+    if not n:
+        return []
+    what = f"{n} paragraphes (évènements ou dates) sont absents" if n > 1 else "1 paragraphe (évènement ou date) est absent"
+    advice = ("Réduisez la taille forcée ou repassez en « Automatique »."
+              if font_size_mode in ("forced", "force") else "Allégez le contenu ou baissez la taille minimale.")
+    return [f"⚠ Tout ne tient pas : {what} du PDF. {advice}"]
+
+
 # Cette fonction est utilisée par le thread
 def run_pipeline(
         status_queue: queue.Queue,
@@ -633,6 +644,8 @@ def run_pipeline(
             total_abbrev = sum(abbreviation_stats.values())
             if total_abbrev > 0:
                 summary_lines.append(f"Abréviations appliquées : {total_abbrev}")
+
+        summary_lines.extend(_overflow_lines(report, font_size_mode))
 
         fs_main = report.get("font_size_main")
         if fs_main: summary_lines.append(f"Taille de police (pages 1-2): {fs_main:.2f} pt")

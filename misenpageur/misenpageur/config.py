@@ -75,7 +75,7 @@ class Config:
 
     # --- Font & Layout ---
     font_name: str = "ArialNarrow"
-    font_size_mode: str = "auto"
+    font_size_mode: str = "auto"  # "auto" ou "forced"
     font_size_forced: float = 10.0
     font_size_min: float = 8.0
     font_size_max: float = 12.0
