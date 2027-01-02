@@ -1,3 +1,15 @@
+# Bidul v2.1.0 - Regroupement par lieu dans les festivals
+
+## ✨ Nouveautés
+*   « Regrouper par festival » ajoute un 2e niveau quand un festival occupe plusieurs lieux le même jour : en-tête de lieu (lieu, ville, tarif commun), puis les évènements, heure en tête, triés par heure.
+*   Rendu dans le PDF, l'affiche, les stories et l'agenda HTML.
+*   Un en-tête de date, de festival ou de lieu ne reste plus seul en bas de colonne.
+
+## 🐛 Correctifs
+*   Stories : la puce « □ » ne s'affiche plus comme un caractère manquant avec les polices qui ne la contiennent pas (ex. Bahnschrift).
+
+---
+
 # Bidul v2.0.2 - Création du PDF sans mois/année dans le nom du fichier
 
 ## 🐛 Correctifs

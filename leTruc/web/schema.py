@@ -160,7 +160,7 @@ _HELP: dict[str, str] = {
     "body_font_name": "Police utilisée pour le texte des événements.",
     "chapeau_icon_enabled": "Remplace la mention « au chapeau » par une icône.",
     "free_icon_enabled": "Remplace la mention « gratuit » par une icône 0€.",
-    "festival_subgroup_enabled": "Regroupe les événements d'un même festival sous un sous-titre.",
+    "festival_subgroup_enabled": "Regroupe les événements d'un même festival sous un sous-titre, puis par lieu.",
     "poster_design": "Numéro du design de fond du poster.",
     "background_alpha": "Opacité du voile blanc posé sur l'image de fond (0 = transparent, 1 = opaque).",
     "page_margin_mm": "Marge autour de la page, en millimètres.",
