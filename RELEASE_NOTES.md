@@ -1,3 +1,11 @@
+# Bidul v2.0.2 - Création du PDF sans mois/année dans le nom du fichier
+
+## 🐛 Correctifs
+*   Le Truc : la création n'est plus bloquée quand l'année et le mois ne peuvent pas être déduits du nom du fichier (ex. `tapage_template.xlsx`). L'agenda HTML (qui en a besoin) n'est plus construit que s'il est demandé (« Agenda HTML ») ou publié sur WordPress.
+*   Les champs Année / Mois de l'écran ① sont désormais pris en compte (prioritaires sur le nom du fichier) pour l'agenda HTML et la publication WordPress.
+
+---
+
 # Bidul v2.0.1 - Logo Portland Pub
 
 ## 🖼 Logos des partenaires

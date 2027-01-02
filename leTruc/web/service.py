@@ -111,6 +111,8 @@ def build_pipeline_kwargs(payload: dict) -> tuple[dict, dict[str, str]]:
     ymn, issue_errors = issue.parse_values(payload.get("issue_year"), payload.get("issue_month"),
                                            payload.get("issue_number"))
     errors.update(issue_errors)
+    if ymn and ymn[0] and ymn[1]:
+        kwargs["issue_year"], kwargs["issue_month"] = ymn[0], ymn[1]
 
     wpd = payload.get("wordpress")
     if isinstance(wpd, dict) and "issue_number" in payload:
