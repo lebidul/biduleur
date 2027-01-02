@@ -23,6 +23,7 @@ def _xlsx(tmp_path, rows):
 
 
 def _paragraphs(text):
+    text = re.sub(r'<span class="lieu">(.*?)</span>', r"\1", text)  # balise de mise en page
     return [html.unescape(p).replace("\u00a0", " ") for p in re.findall(r"<p[^>]*>(.*?)</p>", text, re.S)]
 
 

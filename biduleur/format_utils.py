@@ -14,7 +14,7 @@ log = logging.getLogger(__name__)
 # Aliasé localement comme _PROPER_NOUNS_MAP pour conserver la convention
 # "module-private" dans format_utils.
 from biduleur.constants import PROPER_NOUNS_MAP as _PROPER_NOUNS_MAP
-from biduleur.markdown_utils import MARKS, md_to_html, strip_marks
+from biduleur.markdown_utils import MARKS, md_to_html, md_to_marks, strip_marks
 
 # Compilation d'une regex unique avec alternation, longueur décroissante pour
 # que les noms longs (ex. "Le Mans") matchent avant les courts ("Mans").
@@ -339,9 +339,9 @@ def _wp_extract_spectacles(record: Dict, spectacle_col_sets) -> list:
     items = []
     for cs in spectacle_col_sets or []:
         genre = _to_str(record.get(cs['genre'], '')).strip()
-        spectacle = _to_str(record.get(cs['spectacle'], '')).strip()
-        artist = _to_str(record.get(cs['artiste'], '')).strip()
-        style = _to_str(record.get(cs['style'], '')).strip()
+        spectacle = md_to_marks(_to_str(record.get(cs['spectacle'], '')).strip())
+        artist = md_to_marks(_to_str(record.get(cs['artiste'], '')).strip())
+        style = md_to_marks(_to_str(record.get(cs['style'], '')).strip())
 
         if genre.lower() == GENRE_EVT_IMAGE:
             continue
@@ -444,8 +444,8 @@ def _wp_render_sidebar_item(record: Dict) -> str:
         link_html = f' <span class="bdul-nuit-side-link">{_wp_link_or_text(url_raw)}</span>'
     return (
         f'<div class="bdul-nuit-side-item">'
-        f'<h4>{_wp_esc(title)}</h4>'
-        f'<p>{_wp_esc(desc)}{link_html}</p>'
+        f'<h4>{_wp_esc_md(title)}</h4>'
+        f'<p>{_wp_esc_md(desc)}{link_html}</p>'
         f'</div>'
     )
 

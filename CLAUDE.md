@@ -152,6 +152,8 @@ python -m pytest misenpageur/tests/
 - Icon replacement (chapeau, free icons)
 - INACTIF column for event filtering
 - Instagram Stories export (1080x1920 PNG)
+- Cell markup (`biduleur/markdown_utils.py`): `**bold**`, `*italic*`, `[[verbatim]]` (no automatic casing)
+- Venue names (`<span class="lieu">`) are kept unsplit when it adds no line (`textflow._mk_paragraph`)
 - Debug mode with timestamped artifacts
 - Config import/export via JSON (includes font choices, date styling, cover image, inline images settings, debug mode)
 - Drag-and-drop file support in GUI

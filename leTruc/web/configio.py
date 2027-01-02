@@ -126,6 +126,10 @@ def import_config(path: str) -> dict:
         if found and val is not None:
             out[f.key] = _abs(val, config_dir) if (f.type in _PATH_TYPES and isinstance(val, str)) else val
 
+    # ancienne valeur : « force » ; les boutons radio attendent « forced »
+    if out.get("font_size_mode") == "force":
+        out["font_size_mode"] = "forced"
+
     # traitements particuliers
     line, has_line = _get(raw, ("date_line", "enabled"))
     box, has_box = _get(raw, ("date_box", "enabled"))

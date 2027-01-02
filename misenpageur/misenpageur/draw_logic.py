@@ -646,7 +646,8 @@ def draw_document(c, project_root: str, cfg: Config, layout: Layout, config_path
     best_fs = 0.0
     leading_stretch = 1.0
 
-    if getattr(cfg, 'font_size_mode', 'auto') == 'force':
+    # « forced » : interface web ; « force » : anciens fichiers de config
+    if getattr(cfg, 'font_size_mode', 'auto') in ('forced', 'force'):
         best_fs = getattr(cfg, 'font_size_forced', 10.0)
         log.info(f"Utilisation de la taille de police forcée : {best_fs:.2f} pt")
     else:

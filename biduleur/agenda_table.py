@@ -133,11 +133,13 @@ def build_events(records: list[dict], periods: list[tuple[int, int]], lieux: Lie
     events, brefs = [], []
     for rec in records:
         # L'agenda web ignore le balisage markdown (**gras**, *italique*) du tableur.
-        g = lambda k: strip_marks(md_to_marks(_to_str(rec.get(k, "")))).strip()
+        # `m` garde les marqueurs pour que [[texte]] survive au upper() ; `g` les retire.
+        m = lambda k: md_to_marks(_to_str(rec.get(k, ""))).strip()
+        g = lambda k: strip_marks(m(k)).strip()
         titres, types, liens = [], [], []
         for s in rec.get("_spectacle_col_sets", []):
             genre = g(s["genre"]).lower()
-            nom, artiste, style = g(s["spectacle"]), g(s["artiste"]), g(s["style"])
+            nom, artiste, style = m(s["spectacle"]), m(s["artiste"]), m(s["style"])
             if genre == "img":
                 continue
             url = ""
@@ -156,8 +158,8 @@ def build_events(records: list[dict], periods: list[tuple[int, int]], lieux: Lie
                 artiste = capfirst(artiste) if artiste else ""
             titre = f"« {capfirst(nom)} » {artiste}".strip() if nom else artiste
             if titre or style:
-                titres.append({"titre": titre or capfirst(style), "style": style if titre else "",
-                               "url": url})
+                titres.append({"titre": strip_marks(titre or capfirst(style)),
+                               "style": strip_marks(style) if titre else "", "url": url})
             if genre in TYPES:
                 types.append(TYPES[genre])
         festival = g(FESTIVAL)

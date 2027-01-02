@@ -667,6 +667,21 @@ def _mk_text_for_kind(
     return apply_glyph_fallbacks(txt), bullet_text
 
 
+_VENUE_RE = re.compile(r'<span class="lieu">(.*?)</span>', re.S)
+
+
+def _mk_paragraph(txt: str, style: ParagraphStyle, bullet: Optional[str], width: float) -> Paragraph:
+    """Paragraph dont les noms de lieu restent entiers si cela n'ajoute aucune ligne."""
+    if not _VENUE_RE.search(txt):
+        return Paragraph(txt, style, bulletText=bullet)
+    free = Paragraph(_VENUE_RE.sub(r"\1", txt), style, bulletText=bullet)
+    joined = Paragraph(_VENUE_RE.sub(lambda m: m.group(1).replace(" ", "\u00a0"), txt),
+                       style, bulletText=bullet)
+    if joined.minWidth() > width - style.leftIndent - style.rightIndent:
+        return free  # un lieu plus large que la colonne serait coupé en plein mot
+    return joined if joined.wrap(width, 1e6)[1] <= free.wrap(width, 1e6)[1] else free
+
+
 def _is_subfestival(raw: str) -> bool:
     """(Legacy) Détecte un sous-en-tête festival via le préfixe {{SUBFEST}}."""
     if not raw:
@@ -747,7 +762,7 @@ def _compute_next_para_need(
     # EVENT ou DATE (la DATE comme "suivante" est rare mais possible)
     next_st = _mk_style_for_kind(base, next_kind, bullet_cfg, date_box, font_size, date_style)
     next_txt, next_bullet = _mk_text_for_kind(raw_next, next_kind, bullet_cfg, font_size, date_style)
-    next_p = Paragraph(next_txt, next_st, bulletText=next_bullet)
+    next_p = _mk_paragraph(next_txt, next_st, next_bullet, w)
     _w, next_ph = next_p.wrap(w, 1e6)
     next_sb = spacing_policy.space_before(next_kind, section_name, first_non_event_seen)
     next_sa = spacing_policy.space_after(next_kind, next_ph)
@@ -821,7 +836,7 @@ def measure_fit_at_fs(
 
         st = _mk_style_for_kind(base, kind, bullet_cfg, date_box, font_size, date_style)
         txt, bullet = _mk_text_for_kind(raw, kind, bullet_cfg, font_size, date_style)
-        p = Paragraph(txt, st, bulletText=bullet)
+        p = _mk_paragraph(txt, st, bullet, w)
         _w, ph = p.wrap(w, 1e6)
         sb = spacing_policy.space_before(kind, section_name, first_non_event_seen_in_S5)
         if section_name == "S5" and kind == "DATE" and not first_non_event_seen_in_S5:
@@ -894,7 +909,7 @@ def draw_section_fixed_fs_with_prelude(
 
         st = _mk_style_for_kind(base, kind, bullet_cfg, date_box, font_size, date_style)
         txt, bullet = _mk_text_for_kind(raw, kind, bullet_cfg, font_size, date_style)
-        p = Paragraph(txt, st, bulletText=bullet)
+        p = _mk_paragraph(txt, st, bullet, w)
         _w, ph = p.wrap(w, h)
         sb = spacing_policy.space_before(kind, section_name, first_non_event_seen_in_S5)
         if section_name == "S5" and kind == "DATE" and not first_non_event_seen_in_S5:
@@ -975,7 +990,7 @@ def draw_section_fixed_fs_with_tail(
 
         st = _mk_style_for_kind(base, kind, bullet_cfg, date_box, font_size, date_style)
         txt, bullet = _mk_text_for_kind(raw, kind, bullet_cfg, font_size, date_style)
-        p = Paragraph(txt, st, bulletText=bullet)
+        p = _mk_paragraph(txt, st, bullet, w)
         _w, ph = p.wrap(w, h)
         sb = spacing_policy.space_before(kind, section_name, first_non_event_seen_in_S5)
         if section_name == "S5" and kind == "DATE" and not first_non_event_seen_in_S5:
@@ -1055,7 +1070,7 @@ def measure_used_height(
             continue
         st = _mk_style_for_kind(base, kind, bullet_cfg, date_box, font_size, date_style)
         txt, bullet = _mk_text_for_kind(raw, kind, bullet_cfg, font_size, date_style)
-        _w, ph = Paragraph(txt, st, bulletText=bullet).wrap(w, 1e6)
+        _w, ph = _mk_paragraph(txt, st, bullet, w).wrap(w, 1e6)
         sb = spacing_policy.space_before(kind, section_name, first_non_event)
         if section_name == "S5" and kind == "DATE" and not first_non_event:
             first_non_event = True
@@ -1103,7 +1118,7 @@ def plan_pair_with_split(
 
         stA = _mk_style_for_kind(base, kind, bullet_cfg, date_box, font_size, date_style)
         txtA, bulletA = _mk_text_for_kind(raw, kind, bullet_cfg, font_size, date_style)
-        p = Paragraph(txtA, stA, bulletText=bulletA)
+        p = _mk_paragraph(txtA, stA, bulletA, wA)
         _w, ph = p.wrap(wA, 1e6)
         sbA = spacing_policy.space_before(kind, nameA, first_non_event_seen_in_S5_A)
         if nameA == "S5" and kind == "DATE" and not first_non_event_seen_in_S5_A:
@@ -1162,7 +1177,7 @@ def plan_pair_with_split(
 
         stB = _mk_style_for_kind(base, kind, bullet_cfg, date_box, font_size, date_style)
         txtB, bulletB = _mk_text_for_kind(raw, kind, bullet_cfg, font_size, date_style)
-        q = Paragraph(txtB, stB, bulletText=bulletB)
+        q = _mk_paragraph(txtB, stB, bulletB, wB)
         _w, hq = q.wrap(wB, 1e6)
         sbB = spacing_policy.space_before(kind, nameB, first_non_event_seen_in_S5_B)
         if nameB == "S5" and kind == "DATE" and not first_non_event_seen_in_S5_B:
@@ -1207,6 +1222,11 @@ class _KeepWithNextGuard(Flowable):
         pass
 
 
+def _frame_text_width(frames: List[Section]) -> float:
+    """Largeur utile de la plus étroite des colonnes (Frame ajoute 6 pt de marge de chaque côté)."""
+    return min((f.w for f in frames), default=1e6) - 12
+
+
 def _build_poster_story(
         paras_text: List[str],
         base_style: ParagraphStyle,
@@ -1215,6 +1235,7 @@ def _build_poster_story(
         font_size: float,
         date_box: DateBoxConfig | None = None,
         date_style: "DateStyleConfig | None" = None,
+        width: float = 1e6,
 ) -> list:
     """
     Construit la liste de flowables (Paragraphs) pour le poster.
@@ -1243,7 +1264,7 @@ def _build_poster_story(
                 spaceAfter=poster_cfg.date_spaceAfter,
             )
 
-        items.append((raw, Paragraph(txt, st, bulletText=bullet)))
+        items.append((raw, _mk_paragraph(txt, st, bullet, width)))
 
     story: list = []
     chained = False  # le paragraphe courant est déjà couvert par une garde
@@ -1277,7 +1298,7 @@ def measure_poster_fit_at_fs(
     base_style = paragraph_style(font_name, font_size, leading_ratio)
     base_style.textColor = HexColor(text_color)
     story = _build_poster_story(paras_text, base_style, bullet_cfg, poster_cfg, font_size,
-                                date_box=date_box, date_style=date_style)
+                                date_box=date_box, date_style=date_style, width=_frame_text_width(frames))
 
     # Canvas jetable pour la mesure (on ne veut pas dessiner sur le vrai canvas)
     dummy_c = canvas.Canvas(BytesIO())
@@ -1307,7 +1328,7 @@ def draw_poster_text_in_frames(
     base_style = paragraph_style(font_name, font_size, leading_ratio)
     base_style.textColor = HexColor(text_color)
     story = _build_poster_story(paras_text, base_style, bullet_cfg, poster_cfg, font_size,
-                                date_box=date_box, date_style=date_style)
+                                date_box=date_box, date_style=date_style, width=_frame_text_width(frames))
 
     for section in frames:
         if not story:
